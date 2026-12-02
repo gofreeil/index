@@ -229,7 +229,9 @@
 		await tick();
 		zoomGoto('/profile', document.querySelector('header a[href="/profile"]'), {
 			fallbackHref: '/profile#sent',
-			label: tx.toMyArea
+			label: tx.toMyArea,
+			// הכפתור מואר והסבר מופיע — נותנים לעין זמן לקרוא לפני הצלילה
+			enterAfter: 2600
 		})
 			.catch(() => {})
 			.finally(() => (redirecting = false));

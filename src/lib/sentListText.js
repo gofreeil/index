@@ -61,7 +61,8 @@ export const sentText = {
 		freshAdded: '{name} נוסף לטבלה',
 		sendAnother: 'שליחה לנמען נוסף',
 		redirecting: 'נשמר ✓ — אתה מועבר לאזור האישי שלך, לטבלת השליחות…',
-		toMyArea: 'לאזור האישי שלך'
+		toMyArea: '① אל האזור האישי שלך — שם תמצא את הטבלה "למי שלחתי"',
+		step2: '② והנה הטבלה "למי שלחתי" — כאן נשמרת השליחה שלך'
 	},
 	en: {
 		search: 'Search by name, number or business',
@@ -116,7 +117,8 @@ export const sentText = {
 		freshAdded: '{name} added to the list',
 		sendAnother: 'Send to someone else',
 		redirecting: 'Saved ✓ — taking you to your personal area, to the sent list…',
-		toMyArea: 'To your personal area'
+		toMyArea: "① To your personal area — where the 'People I've sent to' table lives",
+		step2: "② Here is the 'People I've sent to' table — your share is saved here"
 	},
 	ru: {
 		search: 'Поиск по имени, номеру или карточке',
@@ -171,7 +173,8 @@ export const sentText = {
 		freshAdded: '{name} добавлен(а) в таблицу',
 		sendAnother: 'Отправить кому-то ещё',
 		redirecting: 'Сохранено ✓ — переходим в ваш личный кабинет, к таблице отправок…',
-		toMyArea: 'В ваш личный кабинет'
+		toMyArea: '① В ваш личный кабинет — там таблица «Кому я отправлял»',
+		step2: '② Вот таблица «Кому я отправлял» — здесь сохранена ваша отправка'
 	}
 };
 

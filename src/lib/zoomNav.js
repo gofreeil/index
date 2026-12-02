@@ -18,6 +18,7 @@
 // ─────────────────────────────────────────────────────────────
 import { browser } from '$app/environment';
 import { goto, preloadData } from '$app/navigation';
+import { playArrow, playClick } from '$lib/tourSound.js';
 
 /** מסתיימת כשהמעבר האחרון נגמר. דף היעד מחכה לה לפני שהוא גולל — אחרת הגלילה הייתה רצה בתוך האנימציה. */
 let current = Promise.resolve();
@@ -31,7 +32,7 @@ const TIP_PAIR = `::view-transition-image-pair(${TIP})`;
 // ההתקרבות לא נעצרת: מהירה בהתחלה (1.37× אחרי שנייה) ומאטה בהדרגה, אבל
 // ממשיכה לזחול גם אם הטעינה מתארכת — המסך אף פעם לא נראה תקוע.
 const APPROACH_MAX = 2.4;
-const APPROACH_MS = 8000;
+const APPROACH_MS = 11000; // הואט ב-~⅓ (היה 8000) כדי שאפשר יהיה לעקוב
 const APPROACH_EASE = 'cubic-bezier(.2,.45,.5,1)';
 
 /** @param {number} ms */
@@ -214,7 +215,8 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 	};
 	try {
 		await vt.ready;
-		// 1) מהרגע הראשון: התקרבות אל הכפתור
+		// 1) מהרגע הראשון: התקרבות אל הכפתור (עם צליל חץ)
+		playArrow(900);
 		approach = html.animate(
 			[
 				{ transformOrigin: origin, transform: 'scale(1)' },
@@ -260,6 +262,8 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 	await goto(href);
 	await sleep(Math.max(0, enterAfter - (performance.now() - t0)));
 
+	// קליק על הכפתור — ואז הצלילה פנימה
+	playClick();
 	// 2) נכנסים: המצלמה צוללת לתוך הכפתור, והדף החדש נפתח מתוכו בעיגול מתרחב.
 	// הצלילה ממשיכה מהקנה-מידה שאליו ההתקרבות הגיעה — בלי קפיצה.
 	const p = approach.effect?.getComputedTiming().progress ?? 1;
@@ -274,11 +278,11 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 			{ transformOrigin: origin, transform: `scale(${s})`, opacity: 1 },
 			{ transformOrigin: origin, transform: `scale(${s * 2.6})`, opacity: 0 }
 		],
-		{ duration: 550, easing: 'cubic-bezier(.55,0,.8,.3)', fill: 'both', pseudoElement: OLD }
+		{ duration: 780, easing: 'cubic-bezier(.55,0,.8,.3)', fill: 'both', pseudoElement: OLD }
 	);
 	html.animate(
 		[{ clipPath: `circle(0px at ${origin})` }, { clipPath: `circle(${radius}px at ${origin})` }],
-		{ duration: 600, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both', pseudoElement: NEW }
+		{ duration: 850, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both', pseudoElement: NEW }
 	);
 	if (tip) {
 		const fade = html.animate(
@@ -286,7 +290,7 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 				{ opacity: 1, transform: `translateY(${ty}px)` },
 				{ opacity: 0, transform: `translateY(${ty}px)` }
 			],
-			{ duration: 200, fill: 'both', pseudoElement: TIP_PAIR }
+			{ duration: 280, fill: 'both', pseudoElement: TIP_PAIR }
 		);
 		// אחרי שדעכה — מוסתרת גם בדף החי (בלי להוציא אותה מהדף, שזה היה מבטל את
 		// המעבר), כדי שלא תהבהב לרגע כשהמעבר נגמר ולפני שהיא מוסרת

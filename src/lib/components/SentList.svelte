@@ -27,6 +27,7 @@
 	import { canonical } from '$lib/seo';
 	import ReminderSheet from '$lib/components/ReminderSheet.svelte';
 	import { collapsibleFloor } from '$lib/actions/collapsibleFloor';
+import { playArrow, playDing } from '$lib/tourSound.js';
 
 	/** @type {{ canShare?: boolean, lang?: string, t: any }} */
 	let { canShare = true, lang = 'he', t } = $props();
@@ -48,33 +49,94 @@
 	/** הבהוב השורה החדשה — נמשך כמה שניות ודועך. */
 	let glow = $state(false);
 
-	function scrollToFresh() {
+	/** שלב 2 בסיור: חץ + הסבר + הארה בראש הטבלה (לפני שהשורה עצמה מוארת). */
+	let tip2 = $state(false);
+	let headGlow = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let head = $state();
+
+	/**
+	 * גלילה איטית ורכה (≈⅓ יותר איטית מ-smooth של הדפדפן, שנמשך בערך חצי שנייה
+	 * ואי אפשר לשלוט בו).
+	 * @param {number} toY @param {number} ms
+	 */
+	function slowScroll(toY, ms) {
+		return new Promise((/** @type {(v?: any) => void} */ resolve) => {
+			const from = scrollY;
+			const t0 = performance.now();
+			/** @param {number} now */
+			const step = (now) => {
+				const p = Math.min(1, (now - t0) / ms);
+				const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+				scrollTo(0, from + (toY - from) * e);
+				if (p < 1) requestAnimationFrame(step);
+				else resolve();
+			};
+			requestAnimationFrame(step);
+		});
+	}
+
+	/** @param {number} ms */
+	const wait = (ms) => new Promise((r) => timers.push(setTimeout(r, ms)));
+
+	const offsetTop = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 80;
+
+	async function scrollToFresh() {
 		const li = [...(root?.querySelectorAll('li[data-key]') ?? [])].find(
 			(n) => /** @type {HTMLElement} */ (n).dataset.key === fresh
 		);
 		const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-		li?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+		if (calm) {
+			li?.scrollIntoView({ block: 'center', behavior: 'auto' });
+			glow = true;
+			timers.push(setTimeout(() => (glow = false), 4500));
+			return;
+		}
+		// חץ 2: אל ראש הטבלה (צליל חץ), ואז הארה + הסבר + "דינג"
+		if (head) {
+			playArrow(1500);
+			await slowScroll(Math.max(0, head.getBoundingClientRect().top + scrollY - offsetTop() - 12), 1900);
+			if (!alive) return;
+			tip2 = true;
+			headGlow = true;
+			playDing();
+			await wait(3200);
+			tip2 = false;
+			headGlow = false;
+			await wait(300);
+			if (!alive) return;
+		}
+		// ואז אל השורה החדשה, מוארת
+		glow = true;
+		timers.push(setTimeout(() => (glow = false), 4500));
+		if (li) {
+			const r = li.getBoundingClientRect();
+			if (r.top < offsetTop() || r.bottom > innerHeight) {
+				await slowScroll(Math.max(0, r.top + scrollY - innerHeight / 2 + r.height / 2), 1300);
+			}
+		}
 	}
+
+	/** @type {ReturnType<typeof setTimeout>[]} */
+	const timers = [];
+	let alive = true;
 
 	onMount(() => {
 		mounted = true;
 		syncShareLog().finally(() => (syncing = false));
 		const tick = setInterval(() => (now = Date.now()), 60_000);
 
-		/** @type {ReturnType<typeof setTimeout>[]} */
-		const timers = [];
-		let alive = true;
+		alive = true;
 		const arrivedFor = get(revealKey);
 		if (arrivedFor) {
 			revealKey.set('');
 			fresh = arrivedFor;
-			glow = true;
 			// הגענו בזום (zoomNav) — מחכים שהאזור האישי ייפתח עד הסוף, ורק אז
 			// "נוסעים" מראש הדף אל השורה. בלי זום ההבטחה כבר פתורה, והגלילה
 			// ממקמת את השורה אחרי שהניווט גלל לעוגן (#sent).
 			void arrival().then(() => {
 				if (!alive) return;
-				timers.push(setTimeout(scrollToFresh, 120), setTimeout(() => (glow = false), 4500));
+				timers.push(setTimeout(scrollToFresh, 400));
 			});
 		}
 		return () => {
@@ -279,11 +341,26 @@
 		bind:this={root}
 		class="w-full scroll-mt-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
 	>
-		<div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-			<h2 class="text-xl font-extrabold text-gray-900 dark:text-gray-100">
+		<div class="relative mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+			<h2
+				bind:this={head}
+				class="rounded-lg px-1 text-xl font-extrabold text-gray-900 transition-all duration-700 dark:text-gray-100 {headGlow
+					? 'bg-emerald-100 shadow-[0_0_0_3px_rgba(52,211,153,.9),0_0_24px_6px_rgba(52,211,153,.5)] dark:bg-emerald-900/50'
+					: ''}"
+			>
 				{t.sentList}
 				{#if all.length}<span class="text-sm font-bold text-gray-400">({all.length})</span>{/if}
 			</h2>
+			{#if tip2}
+				<div
+					role="status"
+					transition:fly={{ y: -8, duration: 400 }}
+					class="absolute start-0 top-full z-20 mt-2 flex max-w-full items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg"
+				>
+					<span class="tour-bounce text-lg leading-none">⬆</span>
+					<span>{tx.step2}</span>
+				</div>
+			{/if}
 			{#if confirmClear}
 				<span class="flex items-center gap-3 text-base">
 					<span class="text-gray-500 dark:text-gray-400">{t.sentClearConfirm}</span>
@@ -585,3 +662,17 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.tour-bounce {
+		animation: tour-bounce 0.65s ease-in-out infinite alternate;
+	}
+	@keyframes tour-bounce {
+		from {
+			transform: translateY(2px);
+		}
+		to {
+			transform: translateY(-4px);
+		}
+	}
+</style>
