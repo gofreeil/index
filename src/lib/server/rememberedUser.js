@@ -75,6 +75,22 @@ export function recallUser(cookies, jwt) {
 	}
 }
 
+/**
+ * מזהה המשתמש האחרון שאומת בדפדפן הזה (לרישום סיבת ניתוק בלבד, לא להרשאות).
+ * @param {import('@sveltejs/kit').Cookies} cookies @returns {string | null}
+ */
+export function rememberedId(cookies) {
+	const raw = cookies.get(COOKIE);
+	if (!raw || !secret()) return null;
+	const [body, sig] = raw.split('.');
+	if (!body || sig !== sign(body)) return null;
+	try {
+		return JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))?.u?.id ?? null;
+	} catch {
+		return null;
+	}
+}
+
 /** @param {import('@sveltejs/kit').Cookies} cookies */
 export function forgetUser(cookies) {
 	cookies.delete(COOKIE, { path: '/' });

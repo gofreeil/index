@@ -1,5 +1,7 @@
 import { verifyStrapiJwt, displayName } from '$lib/server/strapi';
-import { rememberUser, recallUser } from '$lib/server/rememberedUser.js';
+import { rememberUser, recallUser, rememberedId, forgetUser } from '$lib/server/rememberedUser.js';
+import { signedOutSince } from '$lib/server/signedOut.js';
+import { logAuth } from '$lib/server/authLog.js';
 import { getSiteProfile } from '$lib/server/profileStore';
 import {
 	SESSION_COOKIE,
@@ -45,18 +47,24 @@ export async function handle({ event, resolve }) {
 	}
 
 	event.locals.user = null;
-	// הסשן שותף עם הרשת והעוגייה המשותפת נמחקה → התנתקות באתר אחר; מתנתקים גם כאן
-	if (
-		event.cookies.get(SESSION_COOKIE) &&
-		!event.cookies.get(SHARED_SSO_COOKIE) &&
-		event.cookies.get(SHARED_MARK_COOKIE)
-	) {
+	const mark = event.cookies.get(SHARED_MARK_COOKIE);
+	const lostShared = !!event.cookies.get(SESSION_COOKIE) && !event.cookies.get(SHARED_SSO_COOKIE) && !!mark;
+	// מנתקים רק כשמישהו לחץ "התנתקות" באתר אחר ברשת; עוגייה שנעלמה סתם לא מנתקת
+	if (lostShared && signedOutSince(event.cookies, mark)) {
+		const id = rememberedId(event.cookies);
 		clearSession(event.cookies);
+		await logAuth('signed-out-elsewhere', id, event);
 		return resolve(event);
 	}
 	const ownJwt = event.cookies.get(SESSION_COOKIE);
 	const sharedJwt = event.cookies.get(SHARED_SSO_COOKIE);
 	let jwt = ownJwt || sharedJwt;
+	// היה כאן משתמש מאומת, ועכשיו אין אף עוגיית התחברות (נוקו/פגו בדפדפן)
+	if (!jwt && rememberedId(event.cookies)) {
+		const id = rememberedId(event.cookies);
+		forgetUser(event.cookies);
+		await logAuth('session-cookies-missing', id, event);
+	}
 	if (jwt) {
 		let r = await verifyStrapiJwt(jwt);
 		// עוגיית האינדקס מתה (Strapi דחה אותה) אבל העוגייה המשותפת שונה — ורועננה
@@ -71,6 +79,11 @@ export async function handle({ event, resolve }) {
 			}
 		}
 		const me = 'me' in r ? r.me : null;
+		if ('invalid' in r && rememberedId(event.cookies)) {
+			const id = rememberedId(event.cookies);
+			forgetUser(event.cookies); // כדי לרשום פעם אחת ולא בכל בקשה
+			await logAuth('token-rejected', id, event);
+		}
 		if ('transient' in r) {
 			// Strapi לא ענה — לא מנתקים משתמש מחובר; הזהות האחרונה שאומתה
 			event.locals.user = recallUser(event.cookies, jwt);
@@ -96,6 +109,7 @@ export async function handle({ event, resolve }) {
 				event.request.method === 'GET' &&
 				(event.request.headers.get('accept') ?? '').includes('text/html');
 			if (isPage && event.cookies.get(SESSION_COOKIE)) setSessionCookie(event.cookies, jwt);
+			if (lostShared) await logAuth('shared-cookie-restored', String(me.id), event);
 			if (!shared) setSharedSession(event.cookies, jwt, event.url);
 			else if (isPage) setSharedSession(event.cookies, shared, event.url);
 		}

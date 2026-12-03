@@ -34,7 +34,7 @@ export function setSessionCookie(cookies, jwt) {
 /** @param {import('@sveltejs/kit').Cookies} cookies @param {string} jwt @param {URL} url */
 export function setSharedSession(cookies, jwt, url) {
 	cookies.set(SHARED_SSO_COOKIE, jwt, sharedCookieOptions(url));
-	cookies.set(SHARED_MARK_COOKIE, '1', {
+	cookies.set(SHARED_MARK_COOKIE, String(Date.now()), {
 		path: '/',
 		httpOnly: true,
 		secure: !dev,
@@ -44,8 +44,8 @@ export function setSharedSession(cookies, jwt, url) {
 }
 
 /**
- * סימון "הסשן הזה כבר שותף עם הרשת". כשהעוגייה המשותפת נעלמת והסימון קיים —
- * המשתמש התנתק באתר אחר ברשת, ומנתקים גם כאן (ולא מחזירים אותה בכוח).
+ * סימון "הסשן הזה שותף עם הרשת" (הערך = מתי). מנתקים רק אם מישהו לחץ
+ * "התנתקות" אחרי הזמן הזה (ראו signedOut.js); עוגייה שנעלמה סתם — משוחזרת.
  */
 export const SHARED_MARK_COOKIE = 'idx-shared';
 
