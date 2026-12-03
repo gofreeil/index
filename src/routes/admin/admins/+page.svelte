@@ -1,5 +1,8 @@
 <script>
-	import { enhance } from '$app/forms';
+	import { onMount } from 'svelte';
+	import { enhance, deserialize } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	/** @type {{ data: any, form: any }} */
 	let { data, form } = $props();
@@ -97,11 +100,102 @@
 		(results ?? []).filter((/** @type {any} */ u) => !adminIds.has(u.id))
 	);
 
+	// ---- היסטוריית שינויי תפקיד (אחורה / קדימה) ----
+	/** @typedef {{ userId: string, name: string, fromRole: string, toRole: string }} RoleChange */
+	const HISTORY_KEY = 'idx_admin_role_history';
+	/** @type {RoleChange[]} */
+	let undoStack = $state([]);
+	/** @type {RoleChange[]} */
+	let redoStack = $state([]);
+	let historyBusy = $state(false);
+	/** @type {{ ok: boolean, text: string } | null} */
+	let historyNotice = $state(null);
+
+	onMount(() => {
+		try {
+			const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '{}');
+			if (Array.isArray(saved.undo)) undoStack = saved.undo.slice(-20);
+			if (Array.isArray(saved.redo)) redoStack = saved.redo.slice(-20);
+		} catch {
+			/* מתעלמים משמירה פגומה */
+		}
+	});
+
+	function saveHistory() {
+		try {
+			localStorage.setItem(
+				HISTORY_KEY,
+				JSON.stringify({ undo: undoStack.slice(-20), redo: redoStack.slice(-20) })
+			);
+		} catch {
+			/* מתעלמים ממגבלת אחסון */
+		}
+	}
+
+	/** @param {any} result */
+	function recordChange(result) {
+		historyNotice = null;
+		const c = result?.type === 'success' ? result.data?.change : null;
+		if (!c || c.fromRole === c.toRole) return;
+		undoStack = [...undoStack.slice(-19), c];
+		redoStack = [];
+		saveHistory();
+	}
+
+	/** @param {'undo' | 'redo'} dir */
+	async function stepHistory(dir) {
+		if (historyBusy) return;
+		const source = dir === 'undo' ? undoStack : redoStack;
+		const item = source[source.length - 1];
+		if (!item) return;
+
+		const targetRole = dir === 'undo' ? item.fromRole : item.toRole;
+		historyBusy = true;
+		historyNotice = null;
+		try {
+			const fd = new FormData();
+			fd.set('userId', item.userId);
+			fd.set('role', targetRole);
+			const res = await fetch('?/setRole', { method: 'POST', body: fd });
+			const result = deserialize(await res.text());
+			if (result.type === 'success') {
+				if (dir === 'undo') {
+					undoStack = undoStack.slice(0, -1);
+					redoStack = [...redoStack.slice(-19), item];
+				} else {
+					redoStack = redoStack.slice(0, -1);
+					undoStack = [...undoStack.slice(-19), item];
+				}
+				saveHistory();
+				const [roleLabel] = roleHe(targetRole);
+				historyNotice = {
+					ok: true,
+					text: `${dir === 'undo' ? 'הוחזר' : 'שוחזר'}: ${item.name} ← ${roleLabel}`
+				};
+				await invalidateAll();
+			} else {
+				const errMsg =
+					result.type === 'failure' && typeof result.data?.error === 'string'
+						? result.data.error
+						: 'עדכון התפקיד נכשל';
+				historyNotice = { ok: false, text: errMsg };
+			}
+		} catch {
+			historyNotice = { ok: false, text: 'שגיאת רשת בעדכון התפקיד' };
+		} finally {
+			historyBusy = false;
+		}
+	}
+
+	const nextUndo = $derived(undoStack[undoStack.length - 1]);
+	const nextRedo = $derived(redoStack[redoStack.length - 1]);
+
 	/** @param {string} id */
 	const submitFn = (id) => () => {
 		busy = id;
-		return async (/** @type {any} */ { update }) => {
+		return async (/** @type {any} */ { result, update }) => {
 			await update({ reset: false });
+			recordChange(result);
 			busy = '';
 		};
 	};
@@ -113,7 +207,7 @@
 </svelte:head>
 
 <main class="mx-auto max-w-4xl pb-10" dir="rtl">
-	<div class="mb-6 flex items-center justify-between">
+	<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
 		<div>
 			<h1 class="text-2xl font-extrabold text-gray-100">👥 ניהול אדמינים</h1>
 			<p class="mt-1 text-sm text-gray-500">
@@ -121,17 +215,48 @@
 				אחרים לא מוצגים ולא ניתנים לשינוי מכאן.
 			</p>
 		</div>
-		<a href="/admin" class="text-sm text-gray-400 hover:text-blue-400">← לפאנל</a>
+		<div class="flex items-center gap-2">
+			<button
+				type="button"
+				onclick={() => stepHistory('undo')}
+				disabled={historyBusy || !nextUndo}
+				title={nextUndo
+					? `אחורה: החזר את ${nextUndo.name} ל-${roleHe(nextUndo.fromRole)[0]}`
+					: 'אין פעולה קודמת לביטול'}
+				class="rounded-lg border border-gray-700 bg-gray-900/70 px-3 py-1.5 text-xs font-bold text-gray-200 transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+			>
+				↩ אחורה{undoStack.length ? ` (${undoStack.length})` : ''}
+			</button>
+			<button
+				type="button"
+				onclick={() => stepHistory('redo')}
+				disabled={historyBusy || !nextRedo}
+				title={nextRedo
+					? `קדימה: החזר את ${nextRedo.name} ל-${roleHe(nextRedo.toRole)[0]}`
+					: 'אין פעולה לשחזור'}
+				class="rounded-lg border border-gray-700 bg-gray-900/70 px-3 py-1.5 text-xs font-bold text-gray-200 transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+			>
+				↪ קדימה{redoStack.length ? ` (${redoStack.length})` : ''}
+			</button>
+			<a href={resolve('/admin')} class="mr-2 text-sm text-gray-400 hover:text-blue-400">← לפאנל</a>
+		</div>
 	</div>
 
-	{#if form?.success}
+	{#if historyNotice}
+		<div
+			class="mb-4 rounded-xl border p-3 text-center {historyNotice.ok
+				? 'border-green-500/30 bg-green-900/20 text-green-300'
+				: 'border-red-500/30 bg-red-900/20 text-red-300'}"
+		>
+			{historyNotice.ok ? '✓ ' : ''}{historyNotice.text}
+		</div>
+	{:else if form?.success}
 		<div
 			class="mb-4 rounded-xl border border-green-500/30 bg-green-900/20 p-3 text-center text-green-300"
 		>
 			✓ {form.message}
 		</div>
-	{/if}
-	{#if form?.error}
+	{:else if form?.error}
 		<div
 			class="mb-4 rounded-xl border border-red-500/30 bg-red-900/20 p-3 text-center text-red-300"
 		>
@@ -206,8 +331,9 @@
 												return;
 											}
 											busy = u.id + 'rm';
-											return async (/** @type {any} */ { update }) => {
+											return async (/** @type {any} */ { result, update }) => {
 												await update({ reset: false });
+												recordChange(result);
 												busy = '';
 											};
 										}}

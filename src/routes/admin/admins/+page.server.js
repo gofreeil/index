@@ -63,6 +63,15 @@ export const actions = {
 			idx_admin: 'מונה לאדמין האינדקס',
 			user: 'הוסר מתפקיד ניהולי'
 		});
-		return { success: true, message: `${target.name || target.email} — ${labels[role]}` };
+		return {
+			success: true,
+			message: `${target.name || target.email} — ${labels[role]}`,
+			change: {
+				userId: String(target.id),
+				name: target.name || target.email,
+				fromRole: target.app_role,
+				toRole: role
+			}
+		};
 	}
 };
