@@ -276,7 +276,7 @@
 				onclick={() => (open = true)}
 				aria-expanded={false}
 				aria-controls="smart-share-panel"
-				class="group inline-flex items-center gap-2.5 rounded-full bg-orange-500 py-2 ps-3.5 pe-4 text-sm font-semibold text-white shadow-[0_0_20px_-6px_rgba(249,115,22,0.75)] transition hover:bg-orange-400 hover:shadow-[0_0_26px_-4px_rgba(249,115,22,0.95)]"
+				class="group inline-flex items-center gap-2.5 rounded-full bg-orange-500 py-2 ps-3.5 pe-4 text-sm font-semibold text-white shadow-[0_0_0_2px_rgba(253,186,116,0.65),0_0_24px_3px_rgba(249,115,22,0.85)] transition hover:bg-orange-400 hover:shadow-[0_0_0_2px_rgba(253,186,116,0.85),0_0_32px_6px_rgba(249,115,22,0.95)]"
 			>
 				<!-- מטוס־נייר: שליחה, ולא "שיתוף" גנרי -->
 				<svg
