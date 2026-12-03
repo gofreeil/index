@@ -6,6 +6,7 @@ import {
 	SHARED_SSO_COOKIE,
 	SHARED_MARK_COOKIE,
 	setSession,
+	setSessionCookie,
 	setSharedSession,
 	clearSession
 } from '$lib/server/session';
@@ -88,7 +89,15 @@ export async function handle({ event, resolve }) {
 			rememberUser(event.cookies, jwt, event.locals.user);
 			// מחובר רק כאן (עוגיית האינדקס, מלפני שההתחברות כתבה גם את המשותפת)?
 			// משתפים עם שאר הרשת עכשיו — בלי שיתבקש להתחבר שוב באף אתר.
-			if (!event.cookies.get(SHARED_SSO_COOKIE)) setSharedSession(event.cookies, jwt, event.url);
+			// בכל טעינת דף מאריכים את העוגיות: אתרים אחרים כותבים את המשותפת ל-90 יום,
+			// וכשהיא פגה והסימון (שנה) נשאר — זה נראה כמו התנתקות והמשתמש נזרק.
+			const shared = event.cookies.get(SHARED_SSO_COOKIE);
+			const isPage =
+				event.request.method === 'GET' &&
+				(event.request.headers.get('accept') ?? '').includes('text/html');
+			if (isPage && event.cookies.get(SESSION_COOKIE)) setSessionCookie(event.cookies, jwt);
+			if (!shared) setSharedSession(event.cookies, jwt, event.url);
+			else if (isPage) setSharedSession(event.cookies, shared, event.url);
 		}
 	}
 	return resolve(event);

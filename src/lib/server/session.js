@@ -16,6 +16,12 @@ const YEAR = 60 * 60 * 24 * 365;
  * @param {import('@sveltejs/kit').Cookies} cookies @param {string} jwt @param {URL} url
  */
 export function setSession(cookies, jwt, url) {
+	setSessionCookie(cookies, jwt);
+	setSharedSession(cookies, jwt, url);
+}
+
+/** @param {import('@sveltejs/kit').Cookies} cookies @param {string} jwt */
+export function setSessionCookie(cookies, jwt) {
 	cookies.set(SESSION_COOKIE, jwt, {
 		path: '/',
 		httpOnly: true,
@@ -23,7 +29,6 @@ export function setSession(cookies, jwt, url) {
 		sameSite: 'lax',
 		maxAge: YEAR
 	});
-	setSharedSession(cookies, jwt, url);
 }
 
 /** @param {import('@sveltejs/kit').Cookies} cookies @param {string} jwt @param {URL} url */
