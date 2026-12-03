@@ -355,10 +355,11 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 				<div
 					role="status"
 					transition:fly={{ y: -8, duration: 400 }}
-					class="absolute start-0 top-full z-20 mt-2 flex max-w-full items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg"
+					class="pointer-events-none absolute start-0 top-full z-20 flex max-w-full flex-col items-start"
 				>
-					<span class="tour-bounce flex"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg></span>
-					<span>{tx.step2}</span>
+					<!-- החץ מצביע ישר על כותרת הטבלה; ההסבר מתחתיו -->
+					<span class="tour-bounce ms-6 flex"><svg viewBox="0 0 24 24" width="48" height="48" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg></span>
+					<span class="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg">{tx.step2}</span>
 				</div>
 			{/if}
 			{#if confirmClear}

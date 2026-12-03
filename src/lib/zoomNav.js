@@ -94,7 +94,7 @@ function bubble(rect, label) {
 	Object.assign(tip.style, {
 		position: 'fixed',
 		zIndex: '100',
-		top: `${rect.bottom + 12}px`,
+		top: `${rect.bottom + 58}px`,
 		left: '0px',
 		display: 'flex',
 		alignItems: 'center',
@@ -134,11 +134,13 @@ function bubble(rect, label) {
 	});
 	const text = document.createElement('span');
 	text.textContent = label;
-	// חץ קופץ גדול שמצביע על הכפתור (שלב 1 בסיור)
+	// חץ קופץ גדול על המסך, בין הכפתור לבועה, שמצביע ישר על הכפתור (שלב 1 בסיור)
 	const pointer = document.createElement('span');
 	pointer.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg>';
-	Object.assign(pointer.style, { flex: 'none', display: 'flex' });
-	pointer.animate([{ transform: 'translateY(3px)' }, { transform: 'translateY(-5px)' }], {
+	Object.assign(pointer.style, { position: 'absolute', top: '-52px', display: 'flex' });
+	pointer.firstElementChild?.setAttribute('width', '44');
+	pointer.firstElementChild?.setAttribute('height', '44');
+	pointer.animate([{ transform: 'translateY(4px)' }, { transform: 'translateY(-6px)' }], {
 		duration: 650,
 		iterations: Infinity,
 		direction: 'alternate',
@@ -152,6 +154,8 @@ function bubble(rect, label) {
 	const left = Math.min(Math.max(8, cx - tip.offsetWidth / 2), innerWidth - tip.offsetWidth - 8);
 	tip.style.left = `${left}px`;
 	arrow.style.left = `${cx - left - 6}px`;
+	arrow.style.display = 'none';
+	pointer.style.left = `${cx - left - 22}px`;
 	spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
 		duration: 800,
 		iterations: Infinity
