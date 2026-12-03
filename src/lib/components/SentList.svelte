@@ -28,7 +28,7 @@
 	import ReminderSheet from '$lib/components/ReminderSheet.svelte';
 	import { collapsibleFloor } from '$lib/actions/collapsibleFloor';
 import { playArrow, playDing } from '$lib/tourSound.js';
-	import { flyArrow } from '$lib/tourArrow.js';
+	import { linkArrow } from '$lib/tourArrow.js';
 
 	/** @type {{ canShare?: boolean, lang?: string, t: any }} */
 	let { canShare = true, lang = 'he', t } = $props();
@@ -59,9 +59,9 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 	/**
 	 * גלילה איטית ורכה (≈⅓ יותר איטית מ-smooth של הדפדפן, שנמשך בערך חצי שנייה
 	 * ואי אפשר לשלוט בו).
-	 * @param {number} toY @param {number} ms
+	 * @param {number} toY @param {number} ms @param {() => void} [onFrame]
 	 */
-	function slowScroll(toY, ms) {
+	function slowScroll(toY, ms, onFrame) {
 		return new Promise((/** @type {(v?: any) => void} */ resolve) => {
 			const from = scrollY;
 			const t0 = performance.now();
@@ -70,6 +70,7 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 				const p = Math.min(1, (now - t0) / ms);
 				const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 				scrollTo(0, from + (toY - from) * e);
+				onFrame?.();
 				if (p < 1) requestAnimationFrame(step);
 				else resolve();
 			};
@@ -95,15 +96,24 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 		}
 		// חץ 2: אל ראש הטבלה (צליל חץ), ואז הארה + הסבר + "דינג"
 		if (head) {
+			// חץ 2: יוצא מכפתור הפרופיל ועוקב אחרי ראש הטבלה בזמן שהמסך גולל אליה
+			const profileBtn = document.querySelector('header a[href="/profile"]');
+			const arrow = linkArrow(
+				() => profileBtn?.getBoundingClientRect() ?? null,
+				() => head?.getBoundingClientRect() ?? null
+			);
 			playArrow(1500);
-			await slowScroll(Math.max(0, head.getBoundingClientRect().top + scrollY - offsetTop() - 12), 1900);
-			if (!alive) return;
+			await slowScroll(
+				Math.max(0, head.getBoundingClientRect().top + scrollY - offsetTop() - 12),
+				1900,
+				arrow.update
+			);
+			if (!alive) return arrow.remove();
 			tip2 = true;
 			headGlow = true;
-			timers.push(setTimeout(playDing, 1100));
-			const arrow = flyArrow(head.getBoundingClientRect());
-			playArrow(900);
-			await wait(3600);
+			playDing();
+			arrow.update();
+			await wait(3000);
 			arrow.remove();
 			tip2 = false;
 			headGlow = false;
@@ -361,7 +371,7 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 					transition:fly={{ y: -8, duration: 400 }}
 					class="pointer-events-none absolute start-0 top-full z-20 flex max-w-full flex-col items-start"
 				>
-					<span class="mt-14 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg">{tx.step2}</span>
+					<span class="mt-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg">{tx.step2}</span>
 				</div>
 			{/if}
 			{#if confirmClear}
