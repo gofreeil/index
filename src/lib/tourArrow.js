@@ -11,18 +11,17 @@ const COLOR = '#facc15';
  * @param {{ name?: string, ms?: number }} [o]  name = view-transition-name (כשהחץ חי בתוך מעבר זום)
  * @returns {SVGSVGElement}
  */
-export function flyArrow(rect, { name = '', ms = 1100 } = {}) {
+export function flyArrow(rect, { name = '', ms = 900 } = {}) {
 	const W = innerWidth;
 	const H = innerHeight;
-	// קצה החץ: מתחת ליעד, מרכזו; ההתחלה: צד המסך הרחוק יותר, נמוך
-	const ex = Math.min(Math.max(24, rect.left + rect.width / 2), W - 24);
-	const ey = Math.min(rect.bottom + 8, H - 30);
-	const fromRight = ex < W / 2;
-	const sx = Math.min(Math.max(16, ex + (fromRight ? 1 : -1) * 240), W - 16);
-	const sy = Math.min(H - 20, ey + 200);
-	// נקודת בקרה: מעל ההתחלה, כך שהקו מתעקל ונכנס ליעד מלמטה
-	const cx = sx + (ex - sx) * 0.15;
-	const cy = ey + (sy - ey) * 0.3;
+	// קצה החץ: בתחילת הכפתור (ימין ב-RTL), בגובה האמצע; מגיע מלמטה ונכנס אליו אופקית
+	const dir = getComputedStyle(document.documentElement).direction === 'rtl' ? 1 : -1;
+	const ex = dir === 1 ? rect.right - 4 : rect.left + 4;
+	const ey = rect.top + rect.height / 2;
+	const sx = Math.min(Math.max(16, ex + dir * 150), W - 16);
+	const sy = Math.min(H - 20, ey + 190);
+	const cx = Math.min(Math.max(16, ex + dir * 140), W - 16);
+	const cy = ey;
 	const ang = Math.atan2(ey - cy, ex - cx) * (180 / Math.PI);
 
 	const svg = document.createElementNS(NS, 'svg');
@@ -117,14 +116,99 @@ export function linkArrow(getFrom, getTo) {
 		const H = innerHeight;
 		const sx = a.left + a.width / 2;
 		const sy = a.bottom + 6;
-		const ex = Math.min(Math.max(24, b.left + b.width / 2), innerWidth - 24);
-		const ey = Math.min(Math.max(sy + 40, b.top - 10), H - 30);
-		const cx = sx;
-		const cy = sy + (ey - sy) * 0.6;
+		// הקצה נעצר לפני היעד, בצד שממנו החץ מגיע, ונכנס אליו אופקית — כך הוא
+		// מצביע ישר על הכותרת ולא חולף מעליה
+		const fromLeft = sx < b.left + b.width / 2;
+		const ex = Math.min(Math.max(24, fromLeft ? b.left - 14 : b.right + 14), innerWidth - 24);
+		const ey = Math.min(Math.max(sy + 20, b.top + b.height / 2), H - 30);
+		const cx = Math.min(Math.max(8, fromLeft ? Math.min(sx, ex - 110) : Math.max(sx, ex + 110)), innerWidth - 8);
+		const cy = ey;
 		path.setAttribute('d', `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`);
 		const ang = Math.atan2(ey - cy, ex - cx) * (180 / Math.PI);
 		head.setAttribute('transform', `translate(${ex} ${ey}) rotate(${ang})`);
 	}
 	update();
 	return { update, remove: () => svg.remove() };
+}
+
+/**
+ * חיווי לחיצה על כפתור: הבהוב "שקיעה", אדווה צהובה ואצבע מקישה. נבנה מראש
+ * (שקוף) כדי שיוכל להיות שכבה במעבר הזום, ומופעל ב-press(scale).
+ * @param {HTMLElement} target @param {DOMRect} rect @param {string} name
+ */
+export function clickMark(target, rect, name) {
+	const box = document.createElement('div');
+	box.setAttribute('aria-hidden', 'true');
+	Object.assign(box.style, {
+		position: 'fixed',
+		zIndex: '2148',
+		pointerEvents: 'none',
+		top: `${rect.top}px`,
+		left: `${rect.left}px`,
+		width: `${rect.width}px`,
+		height: `${rect.height}px`
+	});
+	box.style.setProperty('view-transition-name', name);
+	const flash = document.createElement('div');
+	const ripple = document.createElement('div');
+	const finger = document.createElement('div');
+	Object.assign(flash.style, {
+		position: 'absolute',
+		inset: '0',
+		opacity: '0',
+		borderRadius: getComputedStyle(target).borderRadius,
+		background: 'rgba(255,255,255,.38)',
+		boxShadow: 'inset 0 4px 14px rgba(0,0,0,.65), 0 0 22px 6px rgba(250,204,21,.85)'
+	});
+	Object.assign(ripple.style, {
+		position: 'absolute',
+		left: `${rect.width / 2 - 30}px`,
+		top: `${rect.height / 2 - 30}px`,
+		width: '60px',
+		height: '60px',
+		opacity: '0',
+		borderRadius: '50%',
+		border: '4px solid #facc15'
+	});
+	finger.textContent = '👆';
+	Object.assign(finger.style, {
+		position: 'absolute',
+		left: `${rect.width / 2 - 14}px`,
+		top: `${rect.height / 2}px`,
+		fontSize: '34px',
+		lineHeight: '1',
+		opacity: '0'
+	});
+	box.append(flash, ripple, finger);
+	document.body.append(box);
+
+	return {
+		/** @param {number} s קנה המידה הנוכחי של הכפתור שבצילום */
+		press(s = 1) {
+			flash.animate(
+				[
+					{ opacity: 0, transform: `scale(${s})` },
+					{ opacity: 1, transform: `scale(${s * 0.9})`, offset: 0.4 },
+					{ opacity: 0.5, transform: `scale(${s})` }
+				],
+				{ duration: 380, fill: 'forwards' }
+			);
+			ripple.animate(
+				[
+					{ opacity: 1, transform: 'scale(.3)' },
+					{ opacity: 0, transform: `scale(${s * 2.6})` }
+				],
+				{ duration: 450, delay: 120, easing: 'ease-out', fill: 'forwards' }
+			);
+			finger.animate(
+				[
+					{ opacity: 1, transform: 'translateY(16px) scale(1.15)' },
+					{ opacity: 1, transform: 'translateY(0) scale(.85)', offset: 0.45 },
+					{ opacity: 1, transform: 'translateY(8px) scale(1)' }
+				],
+				{ duration: 380, fill: 'forwards' }
+			);
+		},
+		remove: () => box.remove()
+	};
 }

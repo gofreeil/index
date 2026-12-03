@@ -230,8 +230,8 @@
 		zoomGoto('/profile', document.querySelector('header a[href="/profile"]'), {
 			fallbackHref: '/profile#sent',
 			label: tx.toMyArea,
-			// הכפתור מואר והסבר מופיע — נותנים לעין זמן לקרוא לפני הצלילה
-			enterAfter: 2600
+			// החץ מגיע לכפתור, ואז מיד קליק וכניסה
+			enterAfter: 1300
 		})
 			.catch(() => {})
 			.finally(() => (redirecting = false));

@@ -19,7 +19,7 @@
 import { browser } from '$app/environment';
 import { goto, preloadData } from '$app/navigation';
 import { playArrow, playClick } from '$lib/tourSound.js';
-import { flyArrow } from '$lib/tourArrow.js';
+import { flyArrow, clickMark } from '$lib/tourArrow.js';
 
 /** מסתיימת כשהמעבר האחרון נגמר. דף היעד מחכה לה לפני שהוא גולל — אחרת הגלילה הייתה רצה בתוך האנימציה. */
 let current = Promise.resolve();
@@ -31,6 +31,7 @@ const NEW = '::view-transition-new(root)';
 const TIP = 'zoom-tip';
 const TIP_PAIR = `::view-transition-image-pair(${TIP})`;
 const ARROW = 'zoom-arrow';
+const CLICK = 'zoom-click';
 const ARROW_PAIR = `::view-transition-image-pair(${ARROW})`;
 // ההתקרבות לא נעצרת: מהירה בהתחלה (1.37× אחרי שנייה) ומאטה בהדרגה, אבל
 // ממשיכה לזחול גם אם הטעינה מתארכת — המסך אף פעם לא נראה תקוע.
@@ -184,6 +185,10 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 	const unring = ring(target);
 	const tip = label ? bubble(rect, label) : null;
 	const arrowEl = flyArrow(rect, { name: ARROW });
+	const mark = clickMark(target, rect, CLICK);
+	// תחילת הכפתור "בורחת" הצידה כשהוא גדל בזום — החץ זז יחד איתה
+	const side = getComputedStyle(html).direction === 'rtl' ? 1 : -1;
+	const shift = (/** @type {number} */ s) => `translateX(${(side * (s - 1) * rect.width) / 2}px)`;
 	// ה-crossfade המובנה של הדפדפן מבוטל רק לזמן המעבר הזה — האנימציה כאן מחליפה אותו
 	const css = document.createElement('style');
 	css.textContent =
@@ -193,7 +198,10 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 		`::view-transition-new(${TIP}){animation:none;mix-blend-mode:normal}` +
 		`::view-transition-group(${ARROW}){animation:none}` +
 		`::view-transition-old(${ARROW}){animation:none;opacity:0}` +
-		`::view-transition-new(${ARROW}){animation:none;mix-blend-mode:normal}`;
+		`::view-transition-new(${ARROW}){animation:none;mix-blend-mode:normal}` +
+		`::view-transition-group(${CLICK}){animation:none}` +
+		`::view-transition-old(${CLICK}){animation:none;opacity:0}` +
+		`::view-transition-new(${CLICK}){animation:none;mix-blend-mode:normal}`;
 	document.head.append(css);
 
 	let cleaned = false;
@@ -203,6 +211,7 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 		unring();
 		tip?.remove();
 		arrowEl.remove();
+		mark.remove();
 		css.remove();
 	};
 
@@ -216,6 +225,8 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 	let veil = null;
 	/** @type {Animation | null} */
 	let follow = null;
+	/** @type {Animation | null} */
+	let aim = null;
 	const approachTiming = {
 		duration: APPROACH_MS,
 		easing: APPROACH_EASE,
@@ -238,6 +249,10 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 			fill: 'both',
 			pseudoElement: NEW
 		});
+		aim = html.animate([{ transform: shift(1) }, { transform: shift(APPROACH_MAX) }], {
+			...approachTiming,
+			pseudoElement: ARROW_PAIR
+		});
 		// הבועה צמודה לתחתית הכפתור שגדל — יורדת יחד איתו, בלי להתנפח
 		if (tip) {
 			follow = html.animate(
@@ -256,6 +271,7 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 		approach?.cancel();
 		veil?.cancel();
 		follow?.cancel();
+		aim?.cancel();
 		cleanup();
 	};
 
@@ -270,8 +286,12 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 	await goto(href);
 	await sleep(Math.max(0, enterAfter - (performance.now() - t0)));
 
-	// קליק על הכפתור — ואז הצלילה פנימה
+	// קליק על הכפתור — צליל וחיווי לחיצה — ומיד הצלילה פנימה
+	const scaleNow = () =>
+		1 + (APPROACH_MAX - 1) * (approach?.effect?.getComputedTiming().progress ?? 1);
 	playClick();
+	mark.press(scaleNow());
+	await sleep(420);
 	// 2) נכנסים: המצלמה צוללת לתוך הכפתור, והדף החדש נפתח מתוכו בעיגול מתרחב.
 	// הצלילה ממשיכה מהקנה-מידה שאליו ההתקרבות הגיעה — בלי קפיצה.
 	const p = approach.effect?.getComputedTiming().progress ?? 1;
@@ -292,12 +312,17 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 		[{ clipPath: `circle(0px at ${origin})` }, { clipPath: `circle(${radius}px at ${origin})` }],
 		{ duration: 850, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both', pseudoElement: NEW }
 	);
-	arrowEl.isConnected &&
-		html.animate([{ opacity: 1 }, { opacity: 0 }], {
-			duration: 280,
-			fill: 'both',
-			pseudoElement: ARROW_PAIR
-		});
+	aim?.cancel();
+	for (const pair of [ARROW_PAIR, `::view-transition-image-pair(${CLICK})`]) {
+		const at = pair === ARROW_PAIR ? shift(s) : 'none';
+		html.animate(
+			[
+				{ opacity: 1, transform: at },
+				{ opacity: 0, transform: at }
+			],
+			{ duration: 280, fill: 'both', pseudoElement: pair }
+		);
+	}
 	if (tip) {
 		const fade = html.animate(
 			[
