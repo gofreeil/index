@@ -59,7 +59,7 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 	/**
 	 * גלילה איטית ורכה (≈⅓ יותר איטית מ-smooth של הדפדפן, שנמשך בערך חצי שנייה
 	 * ואי אפשר לשלוט בו).
-	 * @param {number} toY @param {number} ms @param {() => void} [onFrame]
+	 * @param {number} toY @param {number} ms @param {(progress: number) => void} [onFrame]
 	 */
 	function slowScroll(toY, ms, onFrame) {
 		return new Promise((/** @type {(v?: any) => void} */ resolve) => {
@@ -70,7 +70,7 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 				const p = Math.min(1, (now - t0) / ms);
 				const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 				scrollTo(0, from + (toY - from) * e);
-				onFrame?.();
+				onFrame?.(e);
 				if (p < 1) requestAnimationFrame(step);
 				else resolve();
 			};

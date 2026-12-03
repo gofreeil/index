@@ -80,7 +80,7 @@ export function flyArrow(rect, { name = '', ms = 900 } = {}) {
  * לכיוון היעד גם כשהוא עוד מחוץ לתצוגה.
  * @param {() => DOMRect | null} getFrom
  * @param {() => DOMRect | null} getTo
- * @returns {{ update: () => void, remove: () => void }}
+ * @returns {{ update: (progress?: number) => void, remove: () => void }}
  */
 export function linkArrow(getFrom, getTo) {
 	const svg = document.createElementNS(NS, 'svg');
@@ -109,7 +109,11 @@ export function linkArrow(getFrom, getTo) {
 	document.body.append(svg);
 	svg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, fill: 'forwards' });
 
-	function update() {
+	/** אורך החץ בסוף התנועה: הזנב נחתך בהדרגה עד לכאן */
+	const SHORT = 150;
+	let done = 0;
+	function update(progress = done) {
+		done = progress;
 		const a = getFrom();
 		const b = getTo();
 		if (!a || !b) return;
@@ -126,6 +130,10 @@ export function linkArrow(getFrom, getTo) {
 		path.setAttribute('d', `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`);
 		const ang = Math.atan2(ey - cy, ex - cx) * (180 / Math.PI);
 		head.setAttribute('transform', `translate(${ex} ${ey}) rotate(${ang})`);
+		const total = path.getTotalLength();
+		const keep = total - Math.max(0, total - SHORT) * done;
+		path.setAttribute('stroke-dasharray', `${keep} ${total}`);
+		path.setAttribute('stroke-dashoffset', String(keep - total));
 	}
 	update();
 	return { update, remove: () => svg.remove() };
