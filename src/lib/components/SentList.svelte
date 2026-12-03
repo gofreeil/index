@@ -357,7 +357,7 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 					transition:fly={{ y: -8, duration: 400 }}
 					class="absolute start-0 top-full z-20 mt-2 flex max-w-full items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg"
 				>
-					<span class="tour-bounce text-lg leading-none">⬆</span>
+					<span class="tour-bounce flex"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg></span>
 					<span>{tx.step2}</span>
 				</div>
 			{/if}

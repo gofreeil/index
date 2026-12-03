@@ -134,7 +134,17 @@ function bubble(rect, label) {
 	});
 	const text = document.createElement('span');
 	text.textContent = label;
-	tip.append(arrow, spinner, text);
+	// חץ קופץ גדול שמצביע על הכפתור (שלב 1 בסיור)
+	const pointer = document.createElement('span');
+	pointer.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg>';
+	Object.assign(pointer.style, { flex: 'none', display: 'flex' });
+	pointer.animate([{ transform: 'translateY(3px)' }, { transform: 'translateY(-5px)' }], {
+		duration: 650,
+		iterations: Infinity,
+		direction: 'alternate',
+		easing: 'ease-in-out'
+	});
+	tip.append(arrow, pointer, spinner, text);
 	document.body.append(tip);
 
 	// ממורכזת מתחת לכפתור, ולא חורגת מקצה המסך (בנייד הכפתור צמוד לפינה)
