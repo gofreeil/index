@@ -19,6 +19,7 @@
 import { browser } from '$app/environment';
 import { goto, preloadData } from '$app/navigation';
 import { playArrow, playClick } from '$lib/tourSound.js';
+import { flyArrow } from '$lib/tourArrow.js';
 
 /** מסתיימת כשהמעבר האחרון נגמר. דף היעד מחכה לה לפני שהוא גולל — אחרת הגלילה הייתה רצה בתוך האנימציה. */
 let current = Promise.resolve();
@@ -29,6 +30,8 @@ const NEW = '::view-transition-new(root)';
 /** הבועה שליד הכפתור היא שכבה נפרדת במעבר — לא חלק מהצילום הקפוא */
 const TIP = 'zoom-tip';
 const TIP_PAIR = `::view-transition-image-pair(${TIP})`;
+const ARROW = 'zoom-arrow';
+const ARROW_PAIR = `::view-transition-image-pair(${ARROW})`;
 // ההתקרבות לא נעצרת: מהירה בהתחלה (1.37× אחרי שנייה) ומאטה בהדרגה, אבל
 // ממשיכה לזחול גם אם הטעינה מתארכת — המסך אף פעם לא נראה תקוע.
 const APPROACH_MAX = 2.4;
@@ -94,7 +97,7 @@ function bubble(rect, label) {
 	Object.assign(tip.style, {
 		position: 'fixed',
 		zIndex: '100',
-		top: `${rect.bottom + 58}px`,
+		top: `${rect.bottom + 14}px`,
 		left: '0px',
 		display: 'flex',
 		alignItems: 'center',
@@ -134,19 +137,7 @@ function bubble(rect, label) {
 	});
 	const text = document.createElement('span');
 	text.textContent = label;
-	// חץ קופץ גדול על המסך, בין הכפתור לבועה, שמצביע ישר על הכפתור (שלב 1 בסיור)
-	const pointer = document.createElement('span');
-	pointer.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg>';
-	Object.assign(pointer.style, { position: 'absolute', top: '-52px', display: 'flex' });
-	pointer.firstElementChild?.setAttribute('width', '44');
-	pointer.firstElementChild?.setAttribute('height', '44');
-	pointer.animate([{ transform: 'translateY(4px)' }, { transform: 'translateY(-6px)' }], {
-		duration: 650,
-		iterations: Infinity,
-		direction: 'alternate',
-		easing: 'ease-in-out'
-	});
-	tip.append(arrow, pointer, spinner, text);
+	tip.append(arrow, spinner, text);
 	document.body.append(tip);
 
 	// ממורכזת מתחת לכפתור, ולא חורגת מקצה המסך (בנייד הכפתור צמוד לפינה)
@@ -154,8 +145,6 @@ function bubble(rect, label) {
 	const left = Math.min(Math.max(8, cx - tip.offsetWidth / 2), innerWidth - tip.offsetWidth - 8);
 	tip.style.left = `${left}px`;
 	arrow.style.left = `${cx - left - 6}px`;
-	arrow.style.display = 'none';
-	pointer.style.left = `${cx - left - 22}px`;
 	spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
 		duration: 800,
 		iterations: Infinity
@@ -194,13 +183,17 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 
 	const unring = ring(target);
 	const tip = label ? bubble(rect, label) : null;
+	const arrowEl = flyArrow(rect, { name: ARROW });
 	// ה-crossfade המובנה של הדפדפן מבוטל רק לזמן המעבר הזה — האנימציה כאן מחליפה אותו
 	const css = document.createElement('style');
 	css.textContent =
 		`${OLD},${NEW}{animation:none;mix-blend-mode:normal}` +
 		`::view-transition-group(${TIP}){animation:none}` +
 		`::view-transition-old(${TIP}){animation:none;opacity:0}` +
-		`::view-transition-new(${TIP}){animation:none;mix-blend-mode:normal}`;
+		`::view-transition-new(${TIP}){animation:none;mix-blend-mode:normal}` +
+		`::view-transition-group(${ARROW}){animation:none}` +
+		`::view-transition-old(${ARROW}){animation:none;opacity:0}` +
+		`::view-transition-new(${ARROW}){animation:none;mix-blend-mode:normal}`;
 	document.head.append(css);
 
 	let cleaned = false;
@@ -209,6 +202,7 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 		cleaned = true;
 		unring();
 		tip?.remove();
+		arrowEl.remove();
 		css.remove();
 	};
 
@@ -298,6 +292,12 @@ export async function zoomGoto(href, el, { fallbackHref = href, label = '', ente
 		[{ clipPath: `circle(0px at ${origin})` }, { clipPath: `circle(${radius}px at ${origin})` }],
 		{ duration: 850, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both', pseudoElement: NEW }
 	);
+	arrowEl.isConnected &&
+		html.animate([{ opacity: 1 }, { opacity: 0 }], {
+			duration: 280,
+			fill: 'both',
+			pseudoElement: ARROW_PAIR
+		});
 	if (tip) {
 		const fade = html.animate(
 			[

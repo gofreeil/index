@@ -1,0 +1,76 @@
+// ─────────────────────────────────────────────────────────────
+// tourArrow.js — חץ גדול שנמשך על כל המסך ומצביע על יעד (כמו חץ מסומן ביד):
+// קו מתעקל שמצויר מפינת המסך אל היעד, וראש חץ שנדלק בסוף. בלי תלות בדפדפן
+// מעבר ל-SVG + Web Animations.
+// ─────────────────────────────────────────────────────────────
+const NS = 'http://www.w3.org/2000/svg';
+const COLOR = '#ef4444';
+
+/**
+ * @param {DOMRect} rect  היעד שעליו מצביעים
+ * @param {{ name?: string, ms?: number }} [o]  name = view-transition-name (כשהחץ חי בתוך מעבר זום)
+ * @returns {SVGSVGElement}
+ */
+export function flyArrow(rect, { name = '', ms = 1100 } = {}) {
+	const W = innerWidth;
+	const H = innerHeight;
+	// קצה החץ: מתחת ליעד, מרכזו; ההתחלה: צד המסך הרחוק יותר, נמוך
+	const ex = Math.min(Math.max(24, rect.left + rect.width / 2), W - 24);
+	const ey = Math.min(rect.bottom + 8, H - 30);
+	const fromRight = ex < W / 2;
+	const sx = fromRight ? W * 0.88 : W * 0.12;
+	const sy = Math.min(H - 20, ey + Math.max(220, H * 0.45));
+	// נקודת בקרה: מעל ההתחלה, כך שהקו מתעקל ונכנס ליעד מלמטה
+	const cx = sx + (ex - sx) * 0.15;
+	const cy = ey + (sy - ey) * 0.3;
+	const ang = Math.atan2(ey - cy, ex - cx) * (180 / Math.PI);
+
+	const svg = document.createElementNS(NS, 'svg');
+	svg.setAttribute('aria-hidden', 'true');
+	svg.setAttribute('width', String(W));
+	svg.setAttribute('height', String(H));
+	Object.assign(svg.style, {
+		position: 'fixed',
+		inset: '0',
+		zIndex: '2147',
+		pointerEvents: 'none',
+		overflow: 'visible',
+		filter: 'drop-shadow(0 3px 6px rgba(0,0,0,.55))'
+	});
+	if (name) svg.style.setProperty('view-transition-name', name);
+
+	const path = document.createElementNS(NS, 'path');
+	path.setAttribute('d', `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`);
+	path.setAttribute('fill', 'none');
+	path.setAttribute('stroke', COLOR);
+	path.setAttribute('stroke-width', '9');
+	path.setAttribute('stroke-linecap', 'round');
+	path.setAttribute('pathLength', '1');
+	path.setAttribute('stroke-dasharray', '1');
+	path.setAttribute('stroke-dashoffset', '1');
+
+	const head = document.createElementNS(NS, 'path');
+	head.setAttribute('d', 'M 0 0 L -26 -17 M 0 0 L -26 17');
+	head.setAttribute('fill', 'none');
+	head.setAttribute('stroke', COLOR);
+	head.setAttribute('stroke-width', '9');
+	head.setAttribute('stroke-linecap', 'round');
+	head.setAttribute('stroke-linejoin', 'round');
+	head.setAttribute('transform', `translate(${ex} ${ey}) rotate(${ang})`);
+	head.style.opacity = '0';
+
+	svg.append(path, head);
+	document.body.append(svg);
+
+	path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+		duration: ms,
+		easing: 'cubic-bezier(.4,0,.2,1)',
+		fill: 'forwards'
+	});
+	head.animate([{ opacity: 0 }, { opacity: 1 }], {
+		duration: 180,
+		delay: ms * 0.85,
+		fill: 'forwards'
+	});
+	return svg;
+}

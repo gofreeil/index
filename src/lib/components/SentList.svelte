@@ -28,6 +28,7 @@
 	import ReminderSheet from '$lib/components/ReminderSheet.svelte';
 	import { collapsibleFloor } from '$lib/actions/collapsibleFloor';
 import { playArrow, playDing } from '$lib/tourSound.js';
+	import { flyArrow } from '$lib/tourArrow.js';
 
 	/** @type {{ canShare?: boolean, lang?: string, t: any }} */
 	let { canShare = true, lang = 'he', t } = $props();
@@ -99,8 +100,11 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 			if (!alive) return;
 			tip2 = true;
 			headGlow = true;
-			playDing();
-			await wait(3200);
+			timers.push(setTimeout(playDing, 1100));
+			const arrow = flyArrow(head.getBoundingClientRect());
+			playArrow(900);
+			await wait(3600);
+			arrow.remove();
 			tip2 = false;
 			headGlow = false;
 			await wait(300);
@@ -357,9 +361,7 @@ import { playArrow, playDing } from '$lib/tourSound.js';
 					transition:fly={{ y: -8, duration: 400 }}
 					class="pointer-events-none absolute start-0 top-full z-20 flex max-w-full flex-col items-start"
 				>
-					<!-- החץ מצביע ישר על כותרת הטבלה; ההסבר מתחתיו -->
-					<span class="tour-bounce ms-6 flex"><svg viewBox="0 0 24 24" width="48" height="48" fill="#fde047" stroke="#713f12" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 13h6v9h6v-9h6z"/></svg></span>
-					<span class="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg">{tx.step2}</span>
+					<span class="mt-14 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-lg">{tx.step2}</span>
 				</div>
 			{/if}
 			{#if confirmClear}
