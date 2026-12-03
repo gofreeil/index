@@ -18,8 +18,8 @@ export function flyArrow(rect, { name = '', ms = 1100 } = {}) {
 	const ex = Math.min(Math.max(24, rect.left + rect.width / 2), W - 24);
 	const ey = Math.min(rect.bottom + 8, H - 30);
 	const fromRight = ex < W / 2;
-	const sx = fromRight ? W * 0.88 : W * 0.12;
-	const sy = Math.min(H - 20, ey + Math.max(220, H * 0.45));
+	const sx = Math.min(Math.max(16, ex + (fromRight ? 1 : -1) * 240), W - 16);
+	const sy = Math.min(H - 20, ey + 200);
 	// נקודת בקרה: מעל ההתחלה, כך שהקו מתעקל ונכנס ליעד מלמטה
 	const cx = sx + (ex - sx) * 0.15;
 	const cy = ey + (sy - ey) * 0.3;
