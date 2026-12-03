@@ -4,7 +4,7 @@
 // מעבר ל-SVG + Web Animations.
 // ─────────────────────────────────────────────────────────────
 const NS = 'http://www.w3.org/2000/svg';
-const COLOR = '#ef4444';
+const COLOR = '#facc15';
 
 /**
  * @param {DOMRect} rect  היעד שעליו מצביעים
@@ -35,7 +35,7 @@ export function flyArrow(rect, { name = '', ms = 1100 } = {}) {
 		zIndex: '2147',
 		pointerEvents: 'none',
 		overflow: 'visible',
-		filter: 'drop-shadow(0 3px 6px rgba(0,0,0,.55))'
+		filter: 'drop-shadow(0 0 6px rgba(250,204,21,.95)) drop-shadow(0 0 16px rgba(250,204,21,.65))'
 	});
 	if (name) svg.style.setProperty('view-transition-name', name);
 
