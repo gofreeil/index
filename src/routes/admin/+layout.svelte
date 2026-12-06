@@ -68,6 +68,12 @@
 					↩ חזור
 				</button>
 				<a
+					href="https://gofreeil.com/contracts/professionals"
+					class="rounded-full border border-gray-700 bg-gray-900/60 px-3.5 py-1.5 text-sm font-bold text-gray-200 transition hover:bg-gray-800"
+				>
+					📜 ההסכם
+				</a>
+				<a
 					href="/profile"
 					class="rounded-full border border-gray-700 bg-gray-900/60 px-3.5 py-1.5 text-sm font-bold text-gray-200 transition hover:bg-gray-800"
 				>
