@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { env } from '$env/dynamic/private';
+import { viewingAsUser } from './viewAs.js';
 import { isPossiblySameBusiness } from '$lib/businessDedupe.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -160,6 +161,7 @@ const OWNER_EMAIL = 'yahavanter@gmail.com';
  * @param {any} me
  */
 const isSuperAdmin = (me) => {
+	if (viewingAsUser()) return false; // מנהל/ת במצב "תצוגת משתמש רגיל"
 	const email = String(me?.email ?? '')
 		.trim()
 		.toLowerCase();
@@ -174,6 +176,7 @@ export { isSuperAdmin };
  * @param {any} me
  */
 const isPrivileged = (me) => {
+	if (viewingAsUser()) return false; // מנהל/ת במצב "תצוגת משתמש רגיל"
 	if (isSuperAdmin(me)) return true;
 	return me?.app_role === 'idx_admin';
 };

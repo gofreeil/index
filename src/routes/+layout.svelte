@@ -12,6 +12,7 @@
 	import WelcomeScreen from '$lib/components/WelcomeScreen.svelte';
 	import Flag from '$lib/components/Flag.svelte';
 	import SignupTip from '$lib/components/SignupTip.svelte';
+	import ViewAsUser from '$lib/components/ViewAsUser.svelte';
 	import { authUser, hydrateAuth } from '$lib/auth';
 	import { adminNav } from '$lib/adminNav.js';
 	import { page, navigating } from '$app/state';
@@ -222,6 +223,8 @@
 <WelcomeScreen userName={user?.name || ''} />
 
 <MobileAdsDrawer />
+<!-- מתג "כניסה כמשתמש רגיל" למנהלים (צף בפינה) -->
+<ViewAsUser admin={Boolean(data.isAdmin)} />
 <MobileAdPopup />
 
 <div class="relative min-h-screen bg-gray-950 text-gray-100" dir={t.dir}>
