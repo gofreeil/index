@@ -41,7 +41,9 @@ export async function handle({ event, resolve }) {
 		});
 	}
 
-	if (PUBLIC_IMAGE_PATH.test(event.url.pathname)) {
+	// "הכנס כאורח" (תפריט הפרופיל): בלי זיהוי ובלי לגעת בעוגיות
+	const guest = event.cookies.get('view_as_user') === 'guest' && !/^\/(auth|api\/auth|logout|login)(\/|$)/.test(event.url.pathname);
+	if (guest || PUBLIC_IMAGE_PATH.test(event.url.pathname)) {
 		event.locals.user = null;
 		return resolve(event);
 	}

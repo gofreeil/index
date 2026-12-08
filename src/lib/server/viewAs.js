@@ -18,3 +18,12 @@ export function viewingAsUser() {
         return false; // מחוץ לבקשה (cron / build)
     }
 }
+
+/** סופר-אדמין שבחר "התחבר כאדמין" */
+export function viewingAsAdmin() {
+    try {
+        return getRequestEvent().cookies.get(VIEW_AS_COOKIE) === 'admin';
+    } catch {
+        return false;
+    }
+}
