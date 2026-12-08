@@ -1,4 +1,5 @@
 <script>
+	import ProfileQuickMenu from '$lib/components/ProfileQuickMenu.svelte';
 	import { headerHeight } from '$lib/actions/headerHeight';
 	import './layout.css';
 	import { lang, translations } from '$lib/i18n';
@@ -225,6 +226,10 @@
 <MobileAdsDrawer />
 <!-- מתג "כניסה כמשתמש רגיל" למנהלים (צף בפינה) -->
 <ViewAsUser admin={Boolean(data.isAdmin)} />
+<ProfileQuickMenu
+	items={data.user ? [{ href: '/profile#me', icon: '👤', label: 'הפרטים שלי' }, { href: '/profile#businesses', icon: '🏪', label: 'העסקים שלי' }, { href: '/profile#ads', icon: '📢', label: 'הפרסומות שלי' }, { href: '/submit-business', icon: '➕', label: 'הוספת עסק' }] : []}
+	adminItems={[{ href: '/admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }]} userToggle={{ admin: Boolean(data.isAdmin) }}
+/>
 <MobileAdPopup />
 
 <div class="relative min-h-screen bg-gray-950 text-gray-100" dir={t.dir}>
