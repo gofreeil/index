@@ -111,7 +111,9 @@ export async function handle({ event, resolve }) {
 			const isPage =
 				event.request.method === 'GET' &&
 				(event.request.headers.get('accept') ?? '').includes('text/html');
-			if (isPage && event.cookies.get(SESSION_COOKIE)) setSessionCookie(event.cookies, jwt);
+			// גם מי שזוהה רק דרך העוגייה המשותפת (כניסה דרך הקהילה) מקבל עוגייה של
+			// האינדקס — אחרת מחיקת המשותפת באתר כלשהו ניתקה אותו כאן
+			if (isPage) setSessionCookie(event.cookies, jwt);
 			if (lostShared) await logAuth('shared-cookie-restored', String(me.id), event);
 			if (!shared) setSharedSession(event.cookies, jwt, event.url);
 			else if (isPage) setSharedSession(event.cookies, shared, event.url);
