@@ -9,7 +9,7 @@ import { getConfigValue, setConfigValue } from './configStore.js';
 const KEY = 'auth_log';
 
 /**
- * @param {'signed-out-elsewhere'|'shared-cookie-restored'|'token-rejected'|'session-cookies-missing'} reason
+ * @param {'signed-out-elsewhere'|'shared-cookie-restored'|'token-rejected'|'session-cookies-missing'|'new-browser'} reason
  * @param {string | null} userId
  * @param {import('@sveltejs/kit').RequestEvent} event
  */

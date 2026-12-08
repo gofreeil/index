@@ -99,6 +99,9 @@ export async function handle({ event, resolve }) {
 				// תמונת הפרופיל לאווטאר בהדר ('' = אין → האות הראשונה)
 				avatar: avatarSrc(me.avatar_url)
 			};
+			// דפדפן שמזוהה לראשונה (התחברות חדשה, או שהעוגיות נמחקו): רושמים איזה
+			// חשבון ואיזה דפדפן, כדי לדעת למה מישהו נדרש להתחבר שוב או לא רואה ניהול
+			if (!rememberedId(event.cookies)) await logAuth('new-browser', String(me.id), event);
 			rememberUser(event.cookies, jwt, event.locals.user);
 			// מחובר רק כאן (עוגיית האינדקס, מלפני שההתחברות כתבה גם את המשותפת)?
 			// משתפים עם שאר הרשת עכשיו — בלי שיתבקש להתחבר שוב באף אתר.
