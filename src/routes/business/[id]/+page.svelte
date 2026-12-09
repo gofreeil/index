@@ -683,25 +683,36 @@
 		</div>
 	{/if}
 
-	<!-- ── תעודות: מגירה נפרדת מהגלריה ── -->
-	{#if business.certificates?.length > 0}
+	<!-- ── תעודות: מגירה נפרדת מהגלריה. בעל הכרטיסייה רואה אותה גם ריקה, עם קישור להוספה ── -->
+	{#if business.certificates?.length > 0 || data.canEdit}
 		<details class="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
 			<summary class="cursor-pointer text-sm font-bold text-gray-200">
-				📜 תעודות ורישיונות ({business.certificates.length})
+				📜 תעודות ורישיונות{business.certificates?.length ? ` (${business.certificates.length})` : ''}
 			</summary>
-			<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-				{#each business.certificates as cert, i (cert)}
-					<a href={cert} target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-white/5">
-						<img
-							src={cert}
-							alt="תעודה {i + 1} של {business.name}"
-							loading="lazy"
-							decoding="async"
-							class="aspect-[3/4] w-full object-cover"
-						/>
-					</a>
-				{/each}
-			</div>
+			{#if business.certificates?.length > 0}
+				<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+					{#each business.certificates as cert, i (cert)}
+						<a href={cert} target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-white/5">
+							<img
+								src={cert}
+								alt="תעודה {i + 1} של {business.name}"
+								loading="lazy"
+								decoding="async"
+								class="aspect-[3/4] w-full object-cover"
+							/>
+						</a>
+					{/each}
+				</div>
+			{:else}
+				<p class="mt-3 text-sm text-gray-400">עוד לא הועלו תעודות.</p>
+			{/if}
+			{#if data.canEdit}
+				<a
+					href="/business/{business.documentId}/edit#certs"
+					class="mt-3 inline-block rounded-full border border-blue-500/40 bg-blue-600/10 px-4 py-1.5 text-sm font-bold text-blue-300 hover:bg-blue-600/20"
+					>＋ הוספת תעודה</a
+				>
+			{/if}
 		</details>
 	{/if}
 

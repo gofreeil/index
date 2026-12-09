@@ -183,6 +183,14 @@
 	/** @type {number[]} */
 	let removedCertIds = $state([]);
 	const keptCerts = $derived(certs.filter((c) => !removedCertIds.includes(c.id)));
+	// קישור "הוספת תעודה" מדף העסק (#certs) פותח את המגירה
+	let certsOpen = $state(certs.length > 0);
+	$effect(() => {
+		if (location.hash === '#certs') {
+			certsOpen = true;
+			document.getElementById('certs')?.scrollIntoView({ block: 'center' });
+		}
+	});
 	const certSlotsLeft = $derived(Math.max(0, MAX_CERTIFICATES - keptCerts.length));
 
 	const mediaFitJson = $derived(
@@ -537,8 +545,9 @@
 		</div>
 		<!-- תעודות — מגירה נפרדת מהתמונות; בכרטיסייה הן מוצגות במגירה משלהן -->
 		<details
+			id="certs"
+			bind:open={certsOpen}
 			class="rounded-xl border border-gray-800 bg-gray-900/40 p-3 sm:col-span-2"
-			open={certs.length > 0}
 		>
 			<summary class="cursor-pointer text-sm font-bold text-gray-300">
 				📜 תעודות ורישיונות (עד {MAX_CERTIFICATES})
