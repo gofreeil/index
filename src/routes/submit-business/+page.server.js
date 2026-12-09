@@ -21,6 +21,7 @@ import { getMonthlyVisitorStats } from '$lib/server/visitorStats.js';
 import { parseExtraCategories } from '$lib/categories.js';
 import { parseBranches } from '$lib/branches.js';
 import { parseTags } from '$lib/tags.js';
+import { addLengthErrors } from '$lib/fieldLimits.js';
 import { getTopQueries } from '$lib/server/searchStats.js';
 import { getPopularTags } from '$lib/server/tagPool.js';
 import { EXTRA_LINK_KEYS, parseExtraLinks } from '$lib/socialLinks.js';
@@ -250,6 +251,8 @@ export const actions = {
 			const val = /** @type {any} */ (values)[k];
 			if (val && !URL_RE.test(val)) errors[k] = 'קישור לא תקין';
 		}
+
+		addLengthErrors(values, errors);
 
 		if (Object.keys(errors).length) {
 			return fail(400, { errors, values });
