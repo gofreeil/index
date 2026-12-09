@@ -14,6 +14,7 @@
 	import ImageFitEditor from '$lib/components/ImageFitEditor.svelte';
 	import TagsField from '$lib/components/TagsField.svelte';
 	import { parseTags } from '$lib/tags.js';
+	import { parseCertificates, MAX_CERTIFICATES } from '$lib/certificates.js';
 	import { suggestTags } from '$lib/tagSuggest.js';
 	import {
 		parseFit,
@@ -176,6 +177,13 @@
 			bannerFits = padFits(bannerFits, bannerPreviews.length);
 		}
 	});
+
+	// ── תעודות: מגירה נפרדת, נשמרות ב-extra_fields.certificates ──
+	const certs = $derived(parseCertificates(biz.extra_fields?.certificates));
+	/** @type {number[]} */
+	let removedCertIds = $state([]);
+	const keptCerts = $derived(certs.filter((c) => !removedCertIds.includes(c.id)));
+	const certSlotsLeft = $derived(Math.max(0, MAX_CERTIFICATES - keptCerts.length));
 
 	const mediaFitJson = $derived(
 		JSON.stringify({
@@ -527,6 +535,52 @@
 			<p class="mt-1 text-xs text-gray-500">מוטמע כנגן בכרטיסייה. ערוץ היוטיוב הוא שדה נפרד.</p>
 			{#if err('video')}<p class="mt-1 text-xs text-red-400">{err('video')}</p>{/if}
 		</div>
+		<!-- תעודות — מגירה נפרדת מהתמונות; בכרטיסייה הן מוצגות במגירה משלהן -->
+		<details
+			class="rounded-xl border border-gray-800 bg-gray-900/40 p-3 sm:col-span-2"
+			open={certs.length > 0}
+		>
+			<summary class="cursor-pointer text-sm font-bold text-gray-300">
+				📜 תעודות ורישיונות (עד {MAX_CERTIFICATES})
+			</summary>
+			<div class="mt-3">
+				<span class="sr-only" id="lbl-certs">תעודות</span>
+				{#each removedCertIds as id (id)}
+					<input type="hidden" name="remove_certificate_ids" value={id} />
+				{/each}
+				{#if keptCerts.length}
+					<div class="mb-2 flex flex-wrap gap-2">
+						{#each keptCerts as c (c.id)}
+							<div class="relative">
+								<img
+									src={mediaUrl(c)}
+									alt="תעודה"
+									loading="lazy"
+									class="h-20 w-20 rounded-lg border border-gray-700 object-cover"
+								/>
+								<button
+									type="button"
+									onclick={() => (removedCertIds = [...removedCertIds, c.id])}
+									aria-label="הסרת תעודה"
+									class="absolute -end-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-xs text-white"
+									>✕</button
+								>
+							</div>
+						{/each}
+					</div>
+				{/if}
+				{#if certSlotsLeft}
+					<ImageDropField
+						name="certificates"
+						labelledBy="lbl-certs"
+						multiple
+						max={certSlotsLeft}
+						hint="רישיון, כשרות, הסמכה — עד 3MB לתעודה"
+					/>
+				{/if}
+				{#if err('certificates')}<p class="mt-1 text-xs text-red-400">{err('certificates')}</p>{/if}
+			</div>
+		</details>
 		<input type="hidden" name="media_fit" value={mediaFitJson} />
 	</div>
 </section>

@@ -9,6 +9,7 @@ import { parseTags } from './tags.js';
 import { parseExtraLinks } from './socialLinks.js';
 import { parseFit, parseFitList, parseLogoShape, parseMainIndex } from './mediaFit.js';
 import { tenureStartFrom } from './tenure.js';
+import { parseCertificates } from './certificates.js';
 
 /** @param {any} m מדיה בודדת של Strapi */
 export function mediaUrl(m) {
@@ -85,6 +86,8 @@ export function toBusiness(b) {
 		accepted_terms: !!b.accepted_terms,
 		logo,
 		banners,
+		// תעודות (רישיון, כשרות, הסמכה) — מגירה נפרדת מהגלריה (ראו certificates.js)
+		certificates: parseCertificates(b.extra_fields?.certificates).map((c) => mediaUrl(c)).filter(Boolean),
 		main_index: mainIndex,
 		banner: banners[mainIndex] || banners[0] || '',
 		// מיקום וזום שנקבעו בעורך (extra_fields.media_fit). ברירת מחדל = מרכז,

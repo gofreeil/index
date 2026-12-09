@@ -8,6 +8,7 @@
 	import { LINK_FIELDS } from '$lib/socialLinks.js';
 	import ExtraCategoriesField from '$lib/components/ExtraCategoriesField.svelte';
 	import ImageDropField from '$lib/components/ImageDropField.svelte';
+	import { MAX_CERTIFICATES } from '$lib/certificates.js';
 	import ImageFitEditor from '$lib/components/ImageFitEditor.svelte';
 	import TagsField from '$lib/components/TagsField.svelte';
 	import TermsConsent from '$lib/components/TermsConsent.svelte';
@@ -792,6 +793,23 @@
 					<p class="mt-1 text-sm text-gray-500">הסרטון יוטמע בכרטיסייה ויוצג לגולשים.</p>
 					{#if errors.video}<p class="err">{errors.video}</p>{/if}
 				</div>
+				<!-- תעודות — מגירה נפרדת מהתמונות -->
+				<details class="rounded-xl border border-gray-800 bg-gray-900/40 p-3">
+					<summary class="cursor-pointer text-base font-medium text-gray-300">
+						📜 תעודות ורישיונות (אופציונלי, עד {MAX_CERTIFICATES})
+					</summary>
+					<div class="mt-3">
+						<span class="sr-only" id="lbl-certs">תעודות</span>
+						<ImageDropField
+							name="certificates"
+							labelledBy="lbl-certs"
+							multiple
+							max={MAX_CERTIFICATES}
+							hint="רישיון, כשרות, הסמכה — עד 3MB לתעודה"
+						/>
+						{#if errors.certificates}<p class="err">{errors.certificates}</p>{/if}
+					</div>
+				</details>
 				<input type="hidden" name="media_fit" value={mediaFitJson} />
 			</fieldset>
 

@@ -5,8 +5,10 @@ import {
 	findSubmittedTwins,
 	countSubmitterBusinesses,
 	deleteItem,
-	uploadImage
+	uploadImage,
+	uploadImageMeta
 } from '$lib/server/strapi.js';
+import { MAX_CERTIFICATES } from '$lib/certificates.js';
 import {
 	submissionLockKey,
 	isSameBusiness,
@@ -353,6 +355,29 @@ export const actions = {
 				}
 			}
 
+			// ── העלאת תעודות (מגירה נפרדת, נשמרות ב-extra_fields.certificates) ──
+			const certFiles = /** @type {File[]} */ (
+				fd.getAll('certificates').filter((f) => f && typeof f !== 'string' && f.size > 0)
+			);
+			if (certFiles.length > MAX_CERTIFICATES) {
+				return fail(400, {
+					errors: { certificates: `אפשר לצרף עד ${MAX_CERTIFICATES} תעודות` },
+					values
+				});
+			}
+			/** @type {{id: number, url: string}[]} */
+			const certificates = [];
+			for (const f of certFiles) {
+				if (!f.type.startsWith('image/') || f.size > 3_000_000) {
+					return fail(400, {
+						errors: { certificates: 'כל תעודה חייבת להיות קובץ תמונה עד 3MB' },
+						values
+					});
+				}
+				const meta = await uploadImageMeta(f).catch(() => null);
+				if (meta) certificates.push(meta);
+			}
+
 			// ── כתיבה ל-Strapi (status=pending נכפה ב-controller) ──
 			// לאוסף idx-business אין עמודת email, ו-Strapi מתעלם בשקט ממפתח לא
 			// מוכר — ולכן אימייל בעל העסק נשמר ב-extra_fields (עמודת json).
@@ -382,7 +407,8 @@ export const actions = {
 				...(branches.length ? { branches } : {}),
 				...(tags.length ? { tags } : {}),
 				...(Object.keys(links).length ? { links } : {}),
-				...(mediaFit ? { media_fit: mediaFit } : {})
+				...(mediaFit ? { media_fit: mediaFit } : {}),
+				...(certificates.length ? { certificates } : {})
 			};
 			const owner = locals.user?.id
 				? { user: locals.user.id, user_id: String(locals.user.id) }

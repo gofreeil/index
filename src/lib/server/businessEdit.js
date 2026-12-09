@@ -17,7 +17,8 @@
 // השני של מנוע הבעלות (ראו ownerMatch.js).
 // ============================================================
 
-import { uploadImage } from './strapi.js';
+import { uploadImage, uploadImageMeta } from './strapi.js';
+import { parseCertificates, MAX_CERTIFICATES } from '../certificates.js';
 import { parseBranches } from '../branches.js';
 import { parseExtraCategories } from '../categories.js';
 import { parseTags } from '../tags.js';
@@ -155,6 +156,23 @@ export async function parseBusinessForm(fd, { canModerate, current }) {
 		}
 		extraPatch.links = links;
 	}
+	// תעודות — מוסרות לפי מזהה, ותעודות חדשות מתווספות (ראו certificates.js)
+	const keptCerts = parseCertificates(current?.extra_fields?.certificates).filter(
+		(c) => !fd.getAll('remove_certificate_ids').map(Number).includes(c.id)
+	);
+	const certFiles = /** @type {File[]} */ (
+		fd.getAll('certificates').filter((f) => f && typeof f !== 'string' && f.size > 0)
+	);
+	if (keptCerts.length + certFiles.length > MAX_CERTIFICATES) {
+		errors.certificates = `אפשר לשמור עד ${MAX_CERTIFICATES} תעודות — הסירו אחת כדי להוסיף`;
+	}
+	for (const f of certFiles) {
+		if (!f.type.startsWith('image/') || f.size > MAX_IMAGE_BYTES) {
+			errors.certificates = 'כל תעודה חייבת להיות קובץ תמונה עד 3MB';
+		}
+	}
+	const certsTouched =
+		certFiles.length > 0 || keptCerts.length !== parseCertificates(current?.extra_fields?.certificates).length;
 	values.extra_fields = mergeExtra(current, extraPatch);
 
 	// ── שדות ניהול: סטטוס ──
@@ -166,6 +184,20 @@ export async function parseBusinessForm(fd, { canModerate, current }) {
 	}
 
 	if (Object.keys(errors).length) return { values, errors };
+
+	// ── העלאת תעודות חדשות ──
+	if (certsTouched) {
+		const uploaded = [];
+		for (const f of certFiles) {
+			const meta = await uploadImageMeta(f).catch(() => null);
+			if (meta) uploaded.push(meta);
+		}
+		if (certFiles.length && !uploaded.length) {
+			errors.certificates = 'העלאת התעודות נכשלה, נסו שוב';
+			return { values, errors };
+		}
+		values.extra_fields = { ...values.extra_fields, certificates: [...keptCerts, ...uploaded] };
+	}
 
 	// ── הלוגו: יחיד, ולכן העלאה חדשה מחליפה וסימון תיבה מסיר ──
 	const logoFile = fd.get('logo');

@@ -683,6 +683,28 @@
 		</div>
 	{/if}
 
+	<!-- ── תעודות: מגירה נפרדת מהגלריה ── -->
+	{#if business.certificates?.length > 0}
+		<details class="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+			<summary class="cursor-pointer text-sm font-bold text-gray-200">
+				📜 תעודות ורישיונות ({business.certificates.length})
+			</summary>
+			<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+				{#each business.certificates as cert, i (cert)}
+					<a href={cert} target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-white/5">
+						<img
+							src={cert}
+							alt="תעודה {i + 1} של {business.name}"
+							loading="lazy"
+							decoding="async"
+							class="aspect-[3/4] w-full object-cover"
+						/>
+					</a>
+				{/each}
+			</div>
+		</details>
+	{/if}
+
 	<!-- ── על העסק, פרטי קשר ומפה ──────────────────────────
 	     המפה עומדת לאורך על חצי מסך — בעברית בצד שמאל, ובממשק האנגלי/הרוסי
 	     היא מתהפכת עם כיוון הקריאה. החצי השני נושא את התיאור *ואת* פרטי הקשר
