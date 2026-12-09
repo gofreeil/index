@@ -414,7 +414,7 @@ export const actions = {
 				? { user: locals.user.id, user_id: String(locals.user.id) }
 				: {};
 
-			const write = (async () => {
+			const writeOnce = async () => {
 				if (reuse) {
 					// ההגשה הזו היא הגרסה החדשה; מה שלא מולא בה (תמונות, קישורים,
 					// שדות ריקים) נשאר מהבקשה הקיימת. בעלים קיים לא מוחלף.
@@ -443,13 +443,34 @@ export const actions = {
 					...owner
 				});
 				return { documentId: created?.data?.documentId };
-			})();
+			};
+			// תקלת שרת רגעית (5xx) של Strapi: ניסיון נוסף אחד לפני שמודיעים למגיש על כשל
+			const write = writeOnce().catch(async (e) => {
+				if (!/→ 5\d\d/.test(String(e?.message))) throw e;
+				console.warn('strapi 5xx on submit, retrying once:', String(e?.message).slice(0, 120));
+				await new Promise((r) => setTimeout(r, 1500));
+				return writeOnce();
+			});
 			/** @type {{documentId?: string}} */
 			let written;
 			try {
 				written = await write;
 			} catch (e) {
 				console.error(reuse ? 'updateBusiness failed:' : 'createBusiness failed:', e);
+				// מה נשלח (בלי תוכן אישי) — כדי שאפשר יהיה לשחזר 500 של Strapi
+				console.error(
+					'submit payload summary:',
+					JSON.stringify({
+						lens: Object.fromEntries(
+							Object.entries(fields).map(([k, v]) => [k, String(v ?? '').length])
+						),
+						logoId,
+						bannerIds,
+						user: owner.user_id ?? null,
+						extraKeys: Object.keys(formExtra),
+						reuse: Boolean(reuse)
+					})
+				);
 				return fail(502, { error: 'שמירת העסק נכשלה. נסו שוב עוד רגע.', values });
 			}
 
