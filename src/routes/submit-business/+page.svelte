@@ -8,6 +8,7 @@
 	import { LINK_FIELDS } from '$lib/socialLinks.js';
 	import ExtraCategoriesField from '$lib/components/ExtraCategoriesField.svelte';
 	import ImageDropField from '$lib/components/ImageDropField.svelte';
+	import NoImageNotice from '$lib/components/NoImageNotice.svelte';
 	import { MAX_CERTIFICATES } from '$lib/certificates.js';
 	import ImageFitEditor from '$lib/components/ImageFitEditor.svelte';
 	import TagsField from '$lib/components/TagsField.svelte';
@@ -726,12 +727,12 @@
 				<legend class="px-2 text-base font-bold text-blue-400">תמונות וסרטון</legend>
 				<div>
 					<span id="lbl-logo" class="mb-1 block text-base font-medium text-gray-300"
-						>לוגו העסק (תמונה עד 3MB)</span
+						>לוגו העסק</span
 					>
 					<ImageDropField
 						name="logo"
 						labelledBy="lbl-logo"
-						hint="PNG או JPG, עד 3MB"
+						hint="PNG או JPG — כל גודל, מוקטנת אוטומטית"
 						bind:previews={logoPicked}
 					/>
 					{#if logoPicked[0]}
@@ -766,7 +767,7 @@
 				</div>
 				<div>
 					<span id="lbl-banners" class="mb-1 block text-base font-medium text-gray-300"
-						>תמונות העסק (עד {MAX_BANNERS} תמונות, כל אחת עד 3MB)</span
+						>תמונות העסק (עד {MAX_BANNERS} תמונות, כל גודל, מוקטנות אוטומטית)</span
 					>
 					<ImageDropField
 						name="banners"
@@ -841,7 +842,7 @@
 							labelledBy="lbl-certs"
 							multiple
 							max={MAX_CERTIFICATES}
-							hint="רישיון, כשרות, הסמכה — עד 3MB לתעודה"
+							hint="רישיון, כשרות, הסמכה — כל גודל, מוקטנת אוטומטית"
 						/>
 						{#if errors.certificates}<p class="err">{errors.certificates}</p>{/if}
 					</div>
@@ -917,6 +918,8 @@
 					</div>
 				</div>
 			{/if}
+
+			{#if !logoPicked.length && !bannersPicked.length}<NoImageNotice />{/if}
 
 			<!-- משוב ליד הכפתור: שגיאות שהופיעו בראש הדף או בשדה שנגלל מחוץ למסך
 			     גרמו ל"לחצתי ולא קרה כלום". כאן המשתמש רואה אותן בדיוק איפה שלחץ. -->

@@ -11,6 +11,7 @@
 	import { LINK_FIELDS, parseExtraLinks } from '$lib/socialLinks.js';
 	import ExtraCategoriesField from '$lib/components/ExtraCategoriesField.svelte';
 	import ImageDropField from '$lib/components/ImageDropField.svelte';
+	import NoImageNotice from '$lib/components/NoImageNotice.svelte';
 	import ImageFitEditor from '$lib/components/ImageFitEditor.svelte';
 	import TagsField from '$lib/components/TagsField.svelte';
 	import { parseTags } from '$lib/tags.js';
@@ -591,6 +592,7 @@
 			</div>
 		</details>
 		<input type="hidden" name="media_fit" value={mediaFitJson} />
+		{#if !logoPreview && !bannerPreviews.length}<NoImageNotice />{/if}
 	</div>
 </section>
 
