@@ -39,6 +39,8 @@
 
 	let submitting = $state(false);
 	let netError = $state('');
+	/** שדות חובה ריקים — נבדקים בדפדפן ומוצגים ליד הכפתור (בלי בועת הדפדפן) */
+	let missing = $state(/** @type {string[]} */ ([]));
 	let renderedAt = $state(0);
 	onMount(() => (renderedAt = Date.now()));
 
@@ -385,6 +387,27 @@
 			use:enhance={({ cancel }) => {
 				// שליחה כבר בדרך (Enter בשדה, לחיצה חוזרת) — לא שולחים שוב
 				if (submitting) return cancel();
+				// בדיקת שדות חובה שלנו, במקום הבועה של הדפדפן: בדפדפני-פנים של וואטסאפ/
+				// טלגרם והבועה לא מוצגת, והלחיצה נראית כאילו לא עשתה כלום.
+				const bad = /** @type {(HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement)[]} */ (
+					[...(formEl?.querySelectorAll(':invalid') ?? [])].filter((el) => 'validity' in el)
+				);
+				if (bad.length) {
+					missing = bad.map((el) =>
+						(el.labels?.[0]?.textContent ?? el.getAttribute('name') ?? 'שדה חובה')
+							.replace(/\s*\*\s*$/, '')
+							.trim()
+					);
+					tick().then(() => {
+						document.getElementById('submit-feedback')?.scrollIntoView({
+							block: 'center',
+							behavior: 'smooth'
+						});
+						bad[0].focus({ preventScroll: true });
+					});
+					return cancel();
+				}
+				missing = [];
 				submitting = true;
 				netError = '';
 				return async ({ result, update }) => {
@@ -413,6 +436,7 @@
 				};
 			}}
 			class="space-y-6"
+			novalidate
 		>
 			<!-- honeypot (מוסתר מבני-אדם) -->
 			<input
@@ -884,14 +908,21 @@
 
 			<!-- משוב ליד הכפתור: שגיאות שהופיעו בראש הדף או בשדה שנגלל מחוץ למסך
 			     גרמו ל"לחצתי ולא קרה כלום". כאן המשתמש רואה אותן בדיוק איפה שלחץ. -->
-			{#if netError || form?.error || Object.keys(errors).length}
+			{#if netError || missing.length || form?.error || Object.keys(errors).length}
 				<div
 					id="submit-feedback"
 					role="alert"
 					class="rounded-xl border border-red-500/40 bg-red-900/25 p-4 text-base text-red-200"
 				>
 					<p class="font-black">⚠️ העסק עדיין לא נשלח</p>
-					{#if netError}
+					{#if missing.length}
+						<p class="mt-1">חסר למלא:</p>
+						<ul class="mt-1 list-inside list-disc">
+							{#each missing as m, i (i)}
+								<li>{m}</li>
+							{/each}
+						</ul>
+					{:else if netError}
 						<p class="mt-1">{netError}</p>
 					{:else if form?.error}
 						<p class="mt-1">{form.error}</p>
