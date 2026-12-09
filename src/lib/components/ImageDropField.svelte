@@ -12,6 +12,8 @@
 	// ומקבלת הסבר.
 	// ============================================================
 
+	import { shrinkImage } from '$lib/shrinkImage.js';
+
 	/**
 	 * `previews` נחשף החוצה (bindable) כדי שההורה יוכל לתלות בו עורך מיקום
 	 * וזום לתמונה שנבחרה — ראו ImageFitEditor.
@@ -59,17 +61,20 @@
 	}
 
 	/** @param {File[]} files */
-	function applyFiles(files) {
+	async function applyFiles(files) {
 		if (!input) return;
 		const images = files.filter((f) => f.type.startsWith('image/'));
 		if (!images.length) {
 			error = 'אפשר לגרור לכאן רק קובץ תמונה';
 			return;
 		}
+		// תמונה כבדה מוקטנת אוטומטית (ראו $lib/shrinkImage) — בלי הודעות ובלי בחירה
+		const small = await Promise.all(images.map(shrinkImage));
+		if (!input) return;
 		// כמה תמונות = מוסיפים לקיימות (גוררים אחת-אחת); תמונה בודדת = החלפה
 		const kept = multiple ? [...(input.files ?? [])] : [];
 		const dt = new DataTransfer();
-		for (const f of [...kept, ...images].slice(0, cap || undefined)) dt.items.add(f);
+		for (const f of [...kept, ...small].slice(0, cap || undefined)) dt.items.add(f);
 		input.files = dt.files;
 		error = cap && kept.length + images.length > cap ? `אפשר עד ${cap} תמונות` : '';
 		syncPreviews();
@@ -144,9 +149,20 @@
 		type="file"
 		class="sr-only"
 		aria-labelledby={labelledBy}
-		onchange={() => {
+		onchange={async () => {
 			error = '';
 			syncPreviews();
+			// בחירה רגילה ("לחצו לבחירה"): מקטינים קבצים כבדים במקום. קבצים
+			// שכבר קטנים לא משתנים, ולכן האירוע הבא לא מקטין שוב ואין לולאה.
+			const cur = [...(input?.files ?? [])];
+			if (!input || !cur.some((f) => f.type.startsWith('image/'))) return;
+			const small = await Promise.all(cur.map(shrinkImage));
+			if (!input || small.every((f, i) => f === cur[i])) return;
+			const dt = new DataTransfer();
+			for (const f of small) dt.items.add(f);
+			input.files = dt.files;
+			syncPreviews();
+			input.dispatchEvent(new Event('change', { bubbles: true }));
 		}}
 	/>
 	<span class="text-2xl leading-none" aria-hidden="true">🖼️</span>

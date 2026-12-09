@@ -407,7 +407,7 @@
 			<ImageDropField
 				name="logo"
 				labelledBy="lbl-logo"
-				hint="קובץ תמונה עד 3MB"
+				hint="כל גודל — התמונה מוקטנת אוטומטית"
 				bind:previews={logoPicked}
 			/>
 			<!-- מסגרת הלוגו: הבחירה משנה מיד את התצוגה המקדימה שמעליה, כדי
@@ -453,7 +453,7 @@
 					labelledBy="lbl-banners"
 					multiple
 					max={slotsLeft}
-					hint="אפשר להוסיף עוד {slotsLeft} — כל אחת עד 3MB. התמונות הקיימות נשארות."
+					hint="אפשר להוסיף עוד {slotsLeft} — כל גודל, מוקטנות אוטומטית. התמונות הקיימות נשארות."
 					bind:previews={bannersPicked}
 				/>
 			{:else}
@@ -575,7 +575,7 @@
 						labelledBy="lbl-certs"
 						multiple
 						max={certSlotsLeft}
-						hint="רישיון, כשרות, הסמכה — עד 3MB לתעודה"
+						hint="רישיון, כשרות, הסמכה — כל גודל, מוקטנת אוטומטית"
 					/>
 				{/if}
 				{#if err('certificates')}<p class="mt-1 text-xs text-red-400">{err('certificates')}</p>{/if}
