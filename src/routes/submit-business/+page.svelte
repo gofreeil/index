@@ -2,7 +2,7 @@
 	import Seo from '$lib/components/Seo.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { CATEGORIES, parseExtraCategories } from '$lib/categories.js';
 	import { MAX_BRANCHES, parseBranches } from '$lib/branches.js';
 	import { LINK_FIELDS } from '$lib/socialLinks.js';
@@ -37,6 +37,7 @@
 	);
 
 	let submitting = $state(false);
+	let netError = $state('');
 	let renderedAt = $state(0);
 	onMount(() => (renderedAt = Date.now()));
 
@@ -384,11 +385,30 @@
 				// שליחה כבר בדרך (Enter בשדה, לחיצה חוזרת) — לא שולחים שוב
 				if (submitting) return cancel();
 				submitting = true;
+				netError = '';
 				return async ({ result, update }) => {
-					// נשלח בהצלחה — הטיוטה סיימה את תפקידה (לפני הרינדור מחדש)
-					if (result.type === 'redirect' || result.type === 'success') clearDraft(DRAFT_KEY);
-					await update();
-					submitting = false;
+					try {
+						// תקלת רשת / קבצים גדולי מדי / שרת שלא ענה: לא מרנדרים דף שגיאה
+						// (הוא מוחק את מה שמולא) — מציגים הודעה ליד הכפתור והטופס נשאר.
+						if (result.type === 'error') {
+							netError =
+								'השליחה לא הגיעה לשרת (תקלת רשת, או שהתמונות גדולות מדי). הטופס נשמר — נסו שוב, ואם זה חוזר, הקטינו את התמונות.';
+							return;
+						}
+						// נשלח בהצלחה — הטיוטה סיימה את תפקידה (לפני הרינדור מחדש)
+						if (result.type === 'redirect' || result.type === 'success') clearDraft(DRAFT_KEY);
+						await update();
+					} finally {
+						submitting = false;
+					}
+					// כשל ולידציה/שרת: ההודעה מוצגת ליד הכפתור — מוודאים שהיא בטווח הראייה
+					if (result.type === 'failure') {
+						await tick();
+						document.getElementById('submit-feedback')?.scrollIntoView({
+							block: 'center',
+							behavior: 'smooth'
+						});
+					}
 				};
 			}}
 			class="space-y-6"
@@ -844,12 +864,36 @@
 				</div>
 			{/if}
 
+			<!-- משוב ליד הכפתור: שגיאות שהופיעו בראש הדף או בשדה שנגלל מחוץ למסך
+			     גרמו ל"לחצתי ולא קרה כלום". כאן המשתמש רואה אותן בדיוק איפה שלחץ. -->
+			{#if netError || form?.error || Object.keys(errors).length}
+				<div
+					id="submit-feedback"
+					role="alert"
+					class="rounded-xl border border-red-500/40 bg-red-900/25 p-4 text-base text-red-200"
+				>
+					<p class="font-black">⚠️ העסק עדיין לא נשלח</p>
+					{#if netError}
+						<p class="mt-1">{netError}</p>
+					{:else if form?.error}
+						<p class="mt-1">{form.error}</p>
+					{/if}
+					{#if Object.keys(errors).length}
+						<ul class="mt-1 list-inside list-disc">
+							{#each Object.values(errors) as msg (msg)}
+								<li>{msg}</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			{/if}
+
 			<button
 				type="submit"
 				disabled={submitting}
 				class="w-full rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3.5 text-lg font-bold text-white shadow-lg transition hover:scale-[1.02] active:scale-95 disabled:opacity-50"
 			>
-				{submitting ? 'שומר…' : 'שליחת העסק לאישור'}
+				{submitting ? 'שומר… (העלאת תמונות יכולה לקחת עד דקה, אל תסגרו את הדף)' : 'שליחת העסק לאישור'}
 			</button>
 			<p class="text-center text-sm text-gray-500">
 				* שדות חובה. הפרטים נשלחים לצוות האינדקס לאישור.
