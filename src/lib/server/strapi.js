@@ -409,6 +409,26 @@ export async function listBusinessesForMatch() {
 }
 
 /**
+ * כמה עסקים הגיש אדם עד היום — למכסת ההגשות (טופס "הוסף עסק"). מזהים אותו
+ * לפי משתמש מחובר (user / user_id) או לפי האימייל שמולא בטופס (extra_fields.owner_email).
+ * בקשה שנדחתה לא נספרת: היא לא נכנסה לאתר, ולא צריכה לנעול את המגיש.
+ * @param {{userId?: string|number|null, email?: string}} who
+ * @returns {Promise<number>}
+ */
+export async function countSubmitterBusinesses({ userId, email }) {
+	const mail = String(email ?? '').trim().toLowerCase();
+	const uid = userId ? String(userId) : '';
+	if (!mail && !uid) return 0;
+	const rows = await listBusinessesForMatch();
+	return rows.filter((/** @type {any} */ b) => {
+		if (b?.status === 'rejected') return false;
+		const ownerMail = String(b?.extra_fields?.owner_email ?? '').trim().toLowerCase();
+		const ownerId = String(b?.user_id ?? b?.user?.id ?? '');
+		return (uid && ownerId === uid) || (mail && ownerMail === mail);
+	}).length;
+}
+
+/**
  * שיוך כרטיסייה לבעלים (אחרי אישור בקשת בעלות). נכתב בשני המפתחות —
  * relation user וגם user_id — כי שניהם משמשים לזיהוי הבעלים, וגם
  * האימייל נשמר ב-extra_fields כדי שהזיהוי יעבוד גם בלי הטלפון.

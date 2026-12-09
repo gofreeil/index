@@ -3,6 +3,7 @@ import {
 	createBusiness,
 	updateBusiness,
 	findSubmittedTwins,
+	countSubmitterBusinesses,
 	deleteItem,
 	uploadImage
 } from '$lib/server/strapi.js';
@@ -54,24 +55,11 @@ export async function load() {
 	return { categoryOptions, topQueries, popularTags, siteViews };
 }
 
-// ── Anti-spam: rate-limit per-IP (token bucket בזיכרון) ──────────
-/** @type {Map<string, {count:number, resetAt:number}>} */
-const buckets = new Map();
-const WINDOW_MS = 60 * 60 * 1000; // שעה
-const MAX_PER_WINDOW = 5;
-
-/** @param {string} ip */
-function rateLimited(ip) {
-	const now = Date.now();
-	const b = buckets.get(ip);
-	if (!b || now > b.resetAt) {
-		buckets.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-		return false;
-	}
-	if (b.count >= MAX_PER_WINDOW) return true;
-	b.count += 1;
-	return false;
-}
+// ── מכסה: עד 5 עסקים לכל מגיש, לתמיד (לא לשעה) ──────────────────
+// המגיש מזוהה לפי המשתמש המחובר, או לפי האימייל שמילא בטופס. הספירה מהמאגר
+// עצמו ולכן שורדת הפעלה מחדש ומעבר בין מופעי שרת. עדכון של בקשה קיימת
+// (reuse) לא נספר — הוא לא עסק חדש. בקשות שנדחו לא נספרות.
+const MAX_BUSINESSES_PER_SUBMITTER = 5;
 
 // ── מניעת כפילויות ──────────────────────────────────────────
 // אותו עסק שמוגש פעמיים (לחיצה כפולה, רענון אחרי שגיאת רשת, "ליתר ביטחון",
@@ -183,7 +171,7 @@ async function notifyAdminsNewBusiness({ values, reuse, submitterEmail, document
 }
 
 export const actions = {
-	default: async ({ request, getClientAddress, locals }) => {
+	default: async ({ request, locals }) => {
 		const fd = await request.formData();
 
 		// honeypot — שדה נסתר שבוט ימלא; משתמש אמיתי לא רואה אותו.
@@ -193,10 +181,6 @@ export const actions = {
 		const renderedAt = Number(fd.get('form_rendered_at'));
 		if (renderedAt && Date.now() - renderedAt < 3000) {
 			return fail(400, { error: 'הטופס נשלח מהר מדי, נסו שוב.' });
-		}
-
-		if (rateLimited(getClientAddress())) {
-			return fail(429, { error: 'נשלחו יותר מדי בקשות מהכתובת הזו. נסו שוב בעוד שעה.' });
 		}
 
 		// ── שדות ──
@@ -305,6 +289,24 @@ export const actions = {
 				return fail(409, { twin: twinInfo(shown, locals.user, true), values });
 			}
 			reuse = picked;
+		}
+
+		// מכסת עסקים למגיש — רק על עסק חדש (עדכון בקשה קיימת לא נספר)
+		if (!reuse) {
+			const submitted = await countSubmitterBusinesses({
+				userId: locals.user?.id,
+				email: values.email
+			}).catch((e) => {
+				// ספירה שנכשלה לא חוסמת הגשה — עדיף עסק עודף מעסק שלא נכנס
+				console.warn('countSubmitterBusinesses failed:', e);
+				return 0;
+			});
+			if (submitted >= MAX_BUSINESSES_PER_SUBMITTER) {
+				return fail(429, {
+					error: `אפשר להגיש עד ${MAX_BUSINESSES_PER_SUBMITTER} עסקים. כבר הוגשו ${submitted}. לעסק נוסף פנו אלינו.`,
+					values
+				});
+			}
 		}
 
 		// הנעילה נתפסת כאן — לפני העלאת התמונות — כדי שהגשה זהה שנייה שנכנסת
