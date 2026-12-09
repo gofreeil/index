@@ -38,6 +38,18 @@
 	);
 
 	let submitting = $state(false);
+	/** שמות קצרים לשדות החובה, להודעה ליד הכפתור (התוויות בטופס ארוכות) */
+	const REQUIRED_LABELS = /** @type {Record<string,string>} */ ({
+		name: 'שם העסק',
+		category: 'קטגוריה',
+		unique_content: 'תיאור מורחב',
+		discount: 'ההטבה לחברי הקהילה',
+		[TERMS_FIELD]: 'אישור תנאי הקהילה',
+		contact_name: 'שם איש קשר',
+		phone: 'טלפון',
+		email: 'אימייל',
+		address: 'כתובת מלאה'
+	});
 	let netError = $state('');
 	/** שדות חובה ריקים — נבדקים בדפדפן ומוצגים ליד הכפתור (בלי בועת הדפדפן) */
 	let missing = $state(/** @type {string[]} */ ([]));
@@ -390,14 +402,14 @@
 				// בדיקת שדות חובה שלנו, במקום הבועה של הדפדפן: בדפדפני-פנים של וואטסאפ/
 				// טלגרם והבועה לא מוצגת, והלחיצה נראית כאילו לא עשתה כלום.
 				const bad = /** @type {(HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement)[]} */ (
-					[...(formEl?.querySelectorAll(':invalid') ?? [])].filter((el) => 'validity' in el)
+					[...(formEl?.querySelectorAll('input:invalid, select:invalid, textarea:invalid') ?? [])]
 				);
 				if (bad.length) {
-					missing = bad.map((el) =>
-						(el.labels?.[0]?.textContent ?? el.getAttribute('name') ?? 'שדה חובה')
-							.replace(/\s*\*\s*$/, '')
-							.trim()
-					);
+					missing = [
+						...new Set(
+							bad.map((el) => REQUIRED_LABELS[el.name] ?? 'שדה חובה שלא מולא')
+						)
+					];
 					tick().then(() => {
 						document.getElementById('submit-feedback')?.scrollIntoView({
 							block: 'center',
