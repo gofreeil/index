@@ -21,7 +21,7 @@ import { getMonthlyVisitorStats } from '$lib/server/visitorStats.js';
 import { parseExtraCategories } from '$lib/categories.js';
 import { parseBranches } from '$lib/branches.js';
 import { parseTags } from '$lib/tags.js';
-import { addLengthErrors } from '$lib/fieldLimits.js';
+import { fitLengths } from '$lib/fieldLimits.js';
 import { getTopQueries } from '$lib/server/searchStats.js';
 import { getPopularTags } from '$lib/server/tagPool.js';
 import { EXTRA_LINK_KEYS, parseExtraLinks } from '$lib/socialLinks.js';
@@ -151,8 +151,8 @@ const normUrl = (v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v);
 // עסק שהוגש נשמר כ-pending ומחכה בפאנל; בלי הודעה איש לא יודע שהוא שם.
 // הגשה חוזרת מקבלת ניסוח משלה, כי היא לא כרטיס חדש בתור אלא עדכון של
 // בקשה קיימת — ודחויה שחזרה לתור היא ניסיון מתוקן שצריך מבט שני.
-/** @param {{ values: any, reuse: { status?: string } | null | undefined, submitterEmail?: string | null, documentId?: string }} info */
-async function notifyAdminsNewBusiness({ values, reuse, submitterEmail, documentId }) {
+/** @param {{ values: any, reuse: { status?: string } | null | undefined, submitterEmail?: string | null, documentId?: string, fitted?: string[] }} info */
+async function notifyAdminsNewBusiness({ values, reuse, submitterEmail, documentId, fitted = [] }) {
 	const resubmitted = reuse?.status === 'rejected';
 	const head = reuse
 		? resubmitted
@@ -167,6 +167,8 @@ async function notifyAdminsNewBusiness({ values, reuse, submitterEmail, document
 		`איש קשר: ${values.contact_name} · ${values.phone}\n` +
 		`אימייל בעל העסק: ${values.email}\n` +
 		`מי הגיש: ${submitterEmail || 'הגשה ללא התחברות'}\n` +
+		(fitted.length ? `⚠️ שדות שהותאמו לאורך המותר: ${fitted.join(', ')}
+` : '') +
 		(resubmitted ? `הבקשה הקודמת נדחתה והוחזרה לתור עם הפרטים המתוקנים.\n` : '') +
 		`ממתין לאישור ב-index.gofreeil.com/admin?tab=pending` +
 		(documentId ? `\nלעריכה והודעת ווצאפ: index.gofreeil.com/admin/business/${documentId}` : '');
@@ -225,6 +227,8 @@ export const actions = {
 			// תגיות — אותו דין בדיוק (ראו tags.js)
 			tags: parseTags(fd.get('tags'))
 		};
+		// שדה ארוך מ-255 תווים מפיל את כל ההגשה ב-500 של Strapi — מתאימים ושומרים
+		const fitted = fitLengths(values);
 		// אישור תנאי הקהילה — תנאי כניסה למדריך (ראו $lib/terms.js)
 		const accepted_terms = termsAccepted(fd);
 
@@ -251,8 +255,6 @@ export const actions = {
 			const val = /** @type {any} */ (values)[k];
 			if (val && !URL_RE.test(val)) errors[k] = 'קישור לא תקין';
 		}
-
-		addLengthErrors(values, errors);
 
 		if (Object.keys(errors).length) {
 			return fail(400, { errors, values });
@@ -497,6 +499,7 @@ export const actions = {
 				values,
 				reuse,
 				submitterEmail: locals.user?.email,
+				fitted,
 				documentId: written.documentId
 			});
 

@@ -24,7 +24,7 @@ import { parseExtraCategories } from '../categories.js';
 import { parseTags } from '../tags.js';
 import { parseMediaFit, MAX_BANNERS } from '../mediaFit.js';
 import { EXTRA_LINK_KEYS } from '../socialLinks.js';
-import { addLengthErrors } from '../fieldLimits.js';
+import { fitLengths } from '../fieldLimits.js';
 
 export const STATUSES = ['pending', 'approved', 'rejected', 'frozen'];
 
@@ -110,7 +110,7 @@ export async function parseBusinessForm(fd, { canModerate, current }) {
 	}
 
 	if (!values.name) errors.name = 'שם העסק חובה';
-	addLengthErrors(values, errors);
+	fitLengths(values);
 
 	// אימייל בעל העסק — ב-extra_fields (ראו כותרת הקובץ). ריק מוחק.
 	const email = str(fd.get('email')).toLowerCase();
