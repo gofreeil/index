@@ -51,6 +51,19 @@
 		email: 'אימייל',
 		address: 'כתובת מלאה'
 	});
+	/** גולל אל תיבת אישור התנאים ומהבהב אותה, כדי שהמשתמש יסמן אותה */
+	function flashTerms() {
+		const box = /** @type {HTMLInputElement | null} */ (
+			formEl?.querySelector(`input[name="${TERMS_FIELD}"]`) ?? null
+		);
+		const row = box?.closest('label');
+		if (!box || !row) return;
+		row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		row.classList.remove('terms-blink');
+		void row.offsetWidth; // מאפס את האנימציה אם כבר רצה
+		row.classList.add('terms-blink');
+		setTimeout(() => row.classList.remove('terms-blink'), 3200);
+	}
 	let netError = $state('');
 	/** שדות חובה ריקים — נבדקים בדפדפן ומוצגים ליד הכפתור (בלי בועת הדפדפן) */
 	let missing = $state(/** @type {string[]} */ ([]));
@@ -411,13 +424,21 @@
 							bad.map((el) => REQUIRED_LABELS[el.name] ?? 'שדה חובה שלא מולא')
 						)
 					];
-					tick().then(() => {
-						document.getElementById('submit-feedback')?.scrollIntoView({
-							block: 'center',
-							behavior: 'smooth'
+					// חסר רק אישור התנאים: גוללים אליו ומהבהבים אותו. חסר גם משהו אחר:
+					// קודם השדות (ההודעה ליד הכפתור מונה גם את התנאים).
+					if (bad.every((el) => el.name === TERMS_FIELD)) {
+						tick().then(flashTerms);
+					} else {
+						tick().then(() => {
+							document.getElementById('submit-feedback')?.scrollIntoView({
+								block: 'center',
+								behavior: 'smooth'
+							});
+							(bad.find((el) => el.name !== TERMS_FIELD) ?? bad[0]).focus({
+								preventScroll: true
+							});
 						});
-						bad[0].focus({ preventScroll: true });
-					});
+					}
 					return cancel();
 				}
 				missing = [];
@@ -441,10 +462,14 @@
 					// כשל ולידציה/שרת: ההודעה מוצגת ליד הכפתור — מוודאים שהיא בטווח הראייה
 					if (result.type === 'failure') {
 						await tick();
-						document.getElementById('submit-feedback')?.scrollIntoView({
-							block: 'center',
-							behavior: 'smooth'
-						});
+						const onlyTerms =
+							Object.keys(errors).length === 1 && errors.accepted_terms && !form?.error;
+						if (onlyTerms) flashTerms();
+						else
+							document.getElementById('submit-feedback')?.scrollIntoView({
+								block: 'center',
+								behavior: 'smooth'
+							});
 					}
 				};
 			}}
@@ -967,6 +992,22 @@
 </main>
 
 <style>
+	/* הבהוב תיבת אישור התנאים כשחסר סימון */
+	:global(.terms-blink) {
+		animation: terms-blink 0.8s ease-in-out 4;
+		border-radius: 0.75rem;
+	}
+	@keyframes terms-blink {
+		0%,
+		100% {
+			background: transparent;
+			box-shadow: 0 0 0 0 transparent;
+		}
+		50% {
+			background: rgba(245, 158, 11, 0.28);
+			box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.45);
+		}
+	}
 	.field {
 		width: 100%;
 		border-radius: 0.6rem;
