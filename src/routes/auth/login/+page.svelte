@@ -3,6 +3,7 @@
 	import PasswordInput from '$lib/components/PasswordInput.svelte';
 	import { lang, translations } from '$lib/i18n';
 	import { onMount } from 'svelte';
+	import GoogleOtherAccount from '$lib/components/GoogleOtherAccount.svelte';
 	import * as publicVars from '$env/static/public';
 	const PUBLIC_GOOGLE_CLIENT_ID = publicVars['PUBLIC_GOOGLE_CLIENT_ID'] || '';
 
@@ -279,6 +280,7 @@
 				<FirstTimeTip text={t.firstTimeRegister} />
 			{/if}
 			<div id="google-button" class="flex justify-center"></div>
+			<GoogleOtherAccount onSuccess={backWithWelcome} onError={(m) => (error = m)} />
 
 			{#if !data.ssoName}
 				<!-- יוצאים לחירות (SSO) - אפשרות משנית למי שכבר יש לו חשבון באתר הקהילה.

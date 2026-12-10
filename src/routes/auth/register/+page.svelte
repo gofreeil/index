@@ -1,6 +1,7 @@
 <script>
 	import { lang, translations } from '$lib/i18n';
 	import { onMount } from 'svelte';
+	import GoogleOtherAccount from '$lib/components/GoogleOtherAccount.svelte';
 	import { page } from '$app/state';
 	import * as publicVars from '$env/static/public';
 	const PUBLIC_GOOGLE_CLIENT_ID = publicVars['PUBLIC_GOOGLE_CLIENT_ID'] || '';
@@ -361,6 +362,7 @@
 
 				<!-- Google Identity Services -->
 				<div id="google-button" class="flex justify-center"></div>
+				<div class="mt-2"><GoogleOtherAccount onSuccess={goWelcome} onError={(m) => (error = m)} /></div>
 
 				<!-- SSO "יוצאים לחירות" - אפשרות משנית למי שכבר יש לו חשבון באתר הקהילה;
 				     חברי ווצאפ בלי חשבון נרשמים בלחיצה עם Google למעלה -->

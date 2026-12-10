@@ -7,18 +7,32 @@ import { setSession } from '$lib/server/session';
 const PUBLIC_GOOGLE_CLIENT_ID = publicVars['PUBLIC_GOOGLE_CLIENT_ID'] || '';
 const client = new OAuth2Client(PUBLIC_GOOGLE_CLIENT_ID);
 
+/**
+ * "חשבון Google אחר" (בוחר החשבונות): מגיע access token ולא ID token. מוודאים מול
+ * Google שהטוקן הונפק לאפליקציה שלנו (aud), ורק אז לוקחים ממנו את האימייל.
+ * @param {string} token
+ */
+async function payloadFromAccessToken(token) {
+	const res = await fetch(
+		`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(String(token))}`,
+		{ signal: AbortSignal.timeout(8000) }
+	);
+	if (!res.ok) return null;
+	const info = await res.json().catch(() => null);
+	if (!info?.email || (info.aud !== PUBLIC_GOOGLE_CLIENT_ID && info.azp !== PUBLIC_GOOGLE_CLIENT_ID)) return null;
+	return { email: info.email, email_verified: info.email_verified === 'true' || info.email_verified === true, name: '' };
+}
+
 // התחברות Google → JWT אמיתי ב-Strapi המשותף (בלי סיסמה דטרמיניסטית).
 // ה-ID token מאומת (חתימה + audience), ואז מונפק JWT דרך strapiGoogleUpsert
 // (issue-jwt / הרשמה בסיסמה אקראית). ה-JWT נשמר ב-cookie httpOnly.
 export async function POST({ request, cookies, url }) {
 	try {
-		const { credential } = await request.json();
+		const { credential, accessToken } = await request.json();
 
-		const ticket = await client.verifyIdToken({
-			idToken: credential,
-			audience: PUBLIC_GOOGLE_CLIENT_ID
-		});
-		const payload = ticket.getPayload();
+		const payload = accessToken
+			? await payloadFromAccessToken(accessToken)
+			: (await client.verifyIdToken({ idToken: credential, audience: PUBLIC_GOOGLE_CLIENT_ID })).getPayload();
 
 		if (!payload || !payload.email) {
 			return json({ success: false, error: 'Google לא אישר את ההתחברות — נסו שוב' }, { status: 400 });
