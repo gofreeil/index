@@ -126,7 +126,7 @@
 					id="business_name"
 					name="business_name"
 					required
-					defaultValue={v.business_name ?? ''}
+					value={v.business_name ?? ''}
 					class="field"
 				/>
 				{#if errors.business_name}<p class="err">{errors.business_name}</p>{/if}
@@ -161,7 +161,7 @@
 					<input
 						id="reporter_name"
 						name="reporter_name"
-						defaultValue={v.reporter_name ?? ''}
+						value={v.reporter_name ?? ''}
 						class="field"
 					/>
 				</div>
@@ -172,7 +172,7 @@
 					<input
 						id="reporter_contact"
 						name="reporter_contact"
-						defaultValue={v.reporter_contact ?? ''}
+						value={v.reporter_contact ?? ''}
 						class="field"
 					/>
 				</div>

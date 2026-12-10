@@ -198,7 +198,7 @@
 	let tags = $state(parseTags(form?.values?.tags));
 
 	/* ההצעות נגזרות ממה שכבר מולא בטופס, ולכן הן משתנות תוך כדי ההקלדה.
-	   השדות עצמם אינם bind:value אלא defaultValue (כך עובד שחזור הטיוטה),
+	   השדות עצמם אינם bind:value אלא value חד-כיווני (כך עובד שחזור הטיוטה),
 	   ולכן הערכים נקראים מאירועי הטופס עצמו: מאזין אחד על ה-form, במקום
 	   לשנות עשרה שדות קיימים. שחזור הטיוטה משגר input/change בעצמו
 	   (ראו applyToForm ב-formDraft.ts), ולכן גם הוא נקלט כאן. */
@@ -495,7 +495,7 @@
 					<label for="name" class="mb-1 block text-base font-medium text-gray-300"
 						>שם העסק / השירות *</label
 					>
-					<input id="name" name="name" required defaultValue={v.name ?? ''} class="field" />
+					<input id="name" name="name" required value={v.name ?? ''} class="field" />
 					{#if errors.name}<p class="err">{errors.name}</p>{/if}
 				</div>
 
@@ -526,7 +526,7 @@
 						<input
 							id="subcategory"
 							name="subcategory"
-							defaultValue={v.subcategory ?? ''}
+							value={v.subcategory ?? ''}
 							class="field"
 						/>
 					</div>
@@ -580,7 +580,7 @@
 						id="discount"
 						name="discount"
 						required
-						defaultValue={v.discount ?? ''}
+						value={v.discount ?? ''}
 						placeholder="למשל: 10% הנחה לחברי הקהילה"
 						class="field"
 					/>
@@ -604,7 +604,7 @@
 							id="contact_name"
 							name="contact_name"
 							required
-							defaultValue={v.contact_name ?? ''}
+							value={v.contact_name ?? ''}
 							class="field"
 						/>
 						{#if errors.contact_name}<p class="err">{errors.contact_name}</p>{/if}
@@ -617,7 +617,7 @@
 							name="phone"
 							type="tel"
 							required
-							defaultValue={v.phone ?? ''}
+							value={v.phone ?? ''}
 							class="field"
 						/>
 						{#if errors.phone}<p class="err">{errors.phone}</p>{/if}
@@ -632,7 +632,7 @@
 						name="email"
 						type="email"
 						required
-						defaultValue={v.email ?? ''}
+						value={v.email ?? ''}
 						class="field"
 					/>
 					{#if errors.email}<p class="err">{errors.email}</p>{/if}
@@ -640,7 +640,7 @@
 				<div class="grid gap-4 sm:grid-cols-3">
 					<div>
 						<label for="city" class="mb-1 block text-base font-medium text-gray-300">עיר</label>
-						<input id="city" name="city" defaultValue={v.city ?? ''} class="field" />
+						<input id="city" name="city" value={v.city ?? ''} class="field" />
 					</div>
 					<div>
 						<label for="neighborhood" class="mb-1 block text-base font-medium text-gray-300"
@@ -649,7 +649,7 @@
 						<input
 							id="neighborhood"
 							name="neighborhood"
-							defaultValue={v.neighborhood ?? ''}
+							value={v.neighborhood ?? ''}
 							class="field"
 						/>
 					</div>
@@ -660,7 +660,7 @@
 						<input
 							id="sales_area"
 							name="sales_area"
-							defaultValue={v.sales_area ?? ''}
+							value={v.sales_area ?? ''}
 							placeholder="ארצי / אונליין"
 							class="field"
 						/>
@@ -674,7 +674,7 @@
 						id="address"
 						name="address"
 						required
-						defaultValue={v.address ?? ''}
+						value={v.address ?? ''}
 						class="field"
 					/>
 					<p class="mt-1 text-sm text-gray-500">
@@ -848,7 +848,7 @@
 					<input
 						id="video"
 						name="video"
-						defaultValue={v.video ?? ''}
+						value={v.video ?? ''}
 						placeholder="https://youtube.com/watch?v=…"
 						class="field"
 					/>
@@ -884,7 +884,7 @@
 					{#each LINK_FIELDS as [k, lbl, ph] (k)}
 						<div>
 							<label for={k} class="mb-1 block text-base font-medium text-gray-300">{lbl}</label>
-							<input id={k} name={k} defaultValue={v[k] ?? ''} placeholder={ph} class="field" />
+							<input id={k} name={k} value={v[k] ?? ''} placeholder={ph} class="field" />
 							{#if errors[k]}<p class="err">{errors[k]}</p>{/if}
 						</div>
 					{/each}
