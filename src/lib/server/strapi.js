@@ -106,29 +106,85 @@ export async function verifyStrapiJwt(jwt) {
 	}
 }
 
-/** מנפיק JWT אמיתי למשתמש קיים לפי אימייל (שרת-לשרת). @param {string} email @returns {Promise<string|null>} */
+/**
+ * מנפיק JWT אמיתי למשתמש קיים לפי אימייל (שרת-לשרת).
+ * status: 404 = אין משתמש כזה, 403 = חסום (או טוקן לא מתאים), 0 = אין STRAPI_TOKEN.
+ * @param {string} email @returns {Promise<{jwt:string|null, status:number}>}
+ */
 async function issueSsoJwt(email) {
-	if (!TOKEN) return null;
+	if (!TOKEN) return { jwt: null, status: 0 };
 	const res = await api('/api/sso/issue-jwt', {
 		method: 'POST',
 		body: JSON.stringify({ email })
 	});
-	if (!res.ok) return null;
+	if (!res.ok) return { jwt: null, status: res.status };
 	const data = await res.json().catch(() => null);
-	return data?.jwt ?? null;
+	return { jwt: data?.jwt ?? null, status: res.status };
 }
 
 /**
- * לוגין-או-provisioning למשתמש Google, מאובטח. מחזיר JWT אמיתי + פרטי המשתמש.
- * @param {string} email @param {string} name
- * @returns {Promise<{jwt:string, user:{id:string,name:string,email:string}}|null>}
+ * חשבון "לא מאושר" של מי ש-Google אימת את האימייל שלו — מאשרים אותו.
+ * ב-Strapi המשותף אישור-מייל דלוק, ולכן חשבון שנרשם דרך Google (הרשמה מקומית עם
+ * סיסמה אקראית) נשאר confirmed=false, ו-users-permissions דוחה כל JWT שלו —
+ * המשתמש נתקע בלי שום דרך לצאת מזה. Google כבר אימת שהאימייל שלו, אז מאשרים.
+ * הגנה מהרשמה-מראש (מישהו נרשם עם אימייל של אחר ובחר סיסמה): מחליפים גם את
+ * הסיסמה באקראית — אף אחד לגיטימי לא נכנס איתה, כי חשבון לא מאושר חסום בכניסה.
+ * אותו דפוס כמו claimUnconfirmedAccount באתר הקהילה. חשבון מאושר לא נוגעים בו.
+ * @param {string} emailLc @returns {Promise<boolean>} true אם אושר עכשיו
  */
-export async function strapiGoogleUpsert(email, name) {
+async function claimUnconfirmedGoogleAccount(emailLc) {
+	const res = await api(
+		`/api/users?filters[email][$eqi]=${encodeURIComponent(emailLc)}` +
+			'&fields[0]=email&fields[1]=confirmed&fields[2]=blocked'
+	);
+	if (!res.ok) throw new Error(`strapi /api/users (by email) → ${res.status}`);
+	const arr = await res.json().catch(() => null);
+	// התאמה מקומית בנוסף לפילטר — לעולם לא נוגעים במשתמש אחר
+	const u = (Array.isArray(arr) ? arr : []).find(
+		(x) => String(x?.email ?? '').trim().toLowerCase() === emailLc
+	);
+	if (!u?.id || u.confirmed !== false || u.blocked) return false;
+	await apiJson(`/api/users/${encodeURIComponent(String(u.id))}`, {
+		method: 'PUT',
+		body: JSON.stringify({ password: randomBytes(32).toString('base64url'), confirmed: true })
+	});
+	console.warn(`[google-auth] confirmed unconfirmed account user=${u.id} (email verified by Google)`);
+	return true;
+}
+
+/**
+ * לוגין-או-provisioning למשתמש Google, מאובטח. מחזיר JWT אמיתי + פרטי המשתמש,
+ * או { error } עם הסיבה — כדי שהמשתמש יקבל הסבר נכון ולא "השרת לא הגיב" על הכול.
+ * @param {string} email @param {string} name
+ * @param {{ emailVerified?: boolean }} [opts] האם Google אישר שהאימייל שייך לו
+ * @returns {Promise<{jwt:string, user:{id:string,name:string,email:string}} | {error:'blocked'|'unconfirmed'|'server'}>}
+ */
+export async function strapiGoogleUpsert(email, name, { emailVerified = false } = {}) {
 	const emailLc = String(email).trim().toLowerCase();
+	/** @param {string} step @param {unknown} [detail] */
+	const fail = (step, detail = '') => {
+		console.error(`[google-auth] failed at ${step}`, detail);
+		return /** @type {const} */ ({ error: 'server' });
+	};
+
+	const claim = async () => {
+		if (!emailVerified) return false;
+		try {
+			return await claimUnconfirmedGoogleAccount(emailLc);
+		} catch (e) {
+			console.error('[google-auth] claim unconfirmed failed', e instanceof Error ? e.message : e);
+			return false;
+		}
+	};
+
+	// חשבון קיים אבל לא מאושר (נרשם פעם דרך Google ונתקע) — מאשרים לפני הכול
+	await claim();
+
 	// קיים? מנפיקים JWT ישירות.
-	let jwt = await issueSsoJwt(emailLc);
+	let { jwt, status } = await issueSsoJwt(emailLc);
+	if (!jwt && status === 403) return { error: 'blocked' };
 	if (!jwt) {
-		// לא קיים — נרשמים עם סיסמה אקראית שלא נשמרת (ולכן לא ניתנת לגזירה), ומקבלים JWT.
+		// לא קיים — נרשמים עם סיסמה אקראית שלא נשמרת (ולכן לא ניתנת לגזירה).
 		const username =
 			(emailLc.split('@')[0] || 'user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 24) +
 			'_' +
@@ -136,15 +192,23 @@ export async function strapiGoogleUpsert(email, name) {
 		const password = randomBytes(32).toString('base64url');
 		try {
 			const reg = await strapiRegister(username, emailLc, password);
-			jwt = reg.jwt;
-		} catch {
-			// נרשם בין-לבין דרך אתר אחר? ננסה שוב issue-jwt.
-			jwt = await issueSsoJwt(emailLc);
+			jwt = reg?.jwt ?? null;
+		} catch (e) {
+			// נרשם בין-לבין דרך אתר אחר? ממשיכים ל-issue-jwt למטה.
+			console.warn('[google-auth] register failed', e instanceof Error ? e.message.slice(0, 200) : e);
+		}
+		if (!jwt) {
+			// אישור-מייל דלוק: ההרשמה יוצרת משתמש לא מאושר ולא מחזירה JWT.
+			await claim();
+			({ jwt, status } = await issueSsoJwt(emailLc));
+			if (!jwt && status === 403) return { error: 'blocked' };
 		}
 	}
-	if (!jwt) return null;
-	const me = await getStrapiMe(jwt);
-	if (!me?.email) return null;
+	if (!jwt) return fail('issue-jwt', { status });
+
+	let me = await getStrapiMe(jwt);
+	if (!me?.email && (await claim())) me = await getStrapiMe(jwt);
+	if (!me?.email) return emailVerified ? fail('users/me') : { error: 'unconfirmed' };
 	return {
 		jwt,
 		user: { id: String(me.id), name: displayName(me) || name, email: me.email }

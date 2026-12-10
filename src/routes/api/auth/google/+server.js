@@ -27,11 +27,21 @@ export async function POST({ request, cookies, url }) {
 		const email = String(payload.email).trim().toLowerCase();
 		const name = payload.name || email.split('@')[0];
 
-		const result = await strapiGoogleUpsert(email, name);
-		if (!result) {
+		const result = await strapiGoogleUpsert(email, name, {
+			emailVerified: payload.email_verified === true
+		});
+		if ('error' in result) {
+			// הסבר לפי הסיבה האמיתית — "השרת לא הגיב" על חשבון חסום/לא מאושר שולח
+			// את המשתמש לנסות שוב ושוב לחינם.
+			const error =
+				result.error === 'blocked'
+					? 'החשבון עם האימייל הזה חסום ברשת. כתבו לנו (קישור "צור קשר" בתחתית העמוד) ונבדוק.'
+					: result.error === 'unconfirmed'
+						? 'Google לא אישר שהאימייל הזה מאומת, ולכן לא יכולנו לחבר אותו. התחברו עם אימייל וסיסמה, או עם חשבון Google אחר.'
+						: 'ההתחברות עם Google לא הושלמה בגלל תקלה אצלנו — נסו שוב בעוד דקה. אם זה חוזר, התחברו עם אימייל וסיסמה.';
 			return json(
-				{ success: false, error: 'שרת המשתמשים לא הגיב כרגע — נסו שוב בעוד דקה' },
-				{ status: 500 }
+				{ success: false, error },
+				{ status: result.error === 'server' ? 503 : 403 }
 			);
 		}
 		setSession(cookies, result.jwt, url);
