@@ -52,9 +52,9 @@
 		type="button"
 		onclick={pick}
 		disabled={busy}
-		title="יש לכם כמה חשבונות Google? כאן בוחרים איזה מהם, במקום ש-Google יבחר לבד"
+		title="יש לכם כמה חשבונות Google? Google בוחר לבד את החשבון הראשי בטלפון. כאן בוחרים בעצמכם, או מוסיפים חשבון שלא מופיע"
 		class="mx-auto block cursor-pointer text-xs text-gray-500 underline hover:text-gray-700 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-200"
 	>
-		{busy ? 'פותח את Google…' : 'להיכנס עם חשבון Google אחר'}
+		{busy ? 'פותח את Google…' : 'בחר חשבון Google'}
 	</button>
 {/if}
