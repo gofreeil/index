@@ -7,6 +7,7 @@
 	// אותם — האכיפה עצמה בשרת (ראו $lib/server/businessEdit.js).
 	import { mediaUrl } from '$lib/businessShape.js';
 	import { CATEGORIES, parseExtraCategories } from '$lib/categories.js';
+	import { serverField } from '$lib/serverField.svelte.js';
 	import { MAX_BRANCHES, parseBranches } from '$lib/branches.js';
 	import { LINK_FIELDS, parseExtraLinks } from '$lib/socialLinks.js';
 	import ExtraCategoriesField from '$lib/components/ExtraCategoriesField.svelte';
@@ -78,6 +79,26 @@
 	// משלהם, ולכן הערך שלהם נשלף משם ולא מ-biz הישר (ראו socialLinks.js).
 	const links = $derived(parseExtraLinks(biz.extra_fields?.links));
 	const linkValue = (/** @type {string} */ k) => links[k] ?? biz[k] ?? '';
+
+	/* השדות עצמם: bind:value על ערך מהשרת (ראו serverField), לא value={…} —
+	   ב-SSR שדה value={…} נכתב מחדש בכל שינוי בטופס (תמונה, תגית, שמירה) ומוחק
+	   את מה שהוקלד. מעבר לעסק אחר (biz.id) מאפס את כולם. */
+	const field = (/** @type {() => string} */ get) => serverField(get, () => biz.id);
+	const f = {
+		name: field(() => biz.name ?? ''),
+		slogan: field(() => slogan),
+		subcategory: field(() => biz.subcategory ?? ''),
+		discount: field(() => biz.discount ?? ''),
+		contact_name: field(() => biz.contact_name ?? ''),
+		phone: field(() => biz.phone ?? ''),
+		email: field(() => ownerEmail),
+		address: field(() => biz.address ?? ''),
+		city: field(() => biz.city ?? ''),
+		neighborhood: field(() => biz.neighborhood ?? ''),
+		sales_area: field(() => biz.sales_area ?? ''),
+		video: field(() => linkValue('video'))
+	};
+	const linkFields = Object.fromEntries(LINK_FIELDS.map(([k]) => [k, field(() => linkValue(k))]));
 
 	// סניפים ומקומות שירות נוספים — באותה עמודת json, ונשלחים כ-JSON בשדה
 	// מוסתר אחד (ראו branches.js). לשדות שעל המסך אין name: הם רק ממשק.
@@ -219,7 +240,7 @@
 	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 		<div>
 			<label class={LABEL} for="f-name">שם העסק *</label>
-			<input id="f-name" name="name" value={biz.name ?? ''} class={INPUT} required />
+			<input id="f-name" name="name" bind:value={f.name.value} class={INPUT} required />
 			{#if err('name')}<p class="mt-1 text-xs text-red-400">{err('name')}</p>{/if}
 		</div>
 		{#if canModerate}
@@ -241,7 +262,7 @@
 			<input
 				id="f-slogan"
 				name="slogan"
-				value={slogan}
+				bind:value={f.slogan.value}
 				maxlength="70"
 				placeholder="לדוגמה: אספקה של מוצרים כלי בית ומוצרי חשמל"
 				class={INPUT}
@@ -258,7 +279,7 @@
 		</div>
 		<div>
 			<label class={LABEL} for="f-subcategory">תת-קטגוריה / פירוט</label>
-			<input id="f-subcategory" name="subcategory" value={biz.subcategory ?? ''} class={INPUT} />
+			<input id="f-subcategory" name="subcategory" bind:value={f.subcategory.value} class={INPUT} />
 		</div>
 		<!-- קטגוריות נוספות — העסק מופיע בסינון של כל תחום שסומן
 		     (extra_fields.categories, ראו ExtraCategoriesField) -->
@@ -286,7 +307,7 @@
 		</div>
 		<div class="sm:col-span-2">
 			<label class={LABEL} for="f-discount">🎁 ההטבה הבלעדית לחברי הקהילה</label>
-			<input id="f-discount" name="discount" value={biz.discount ?? ''} class={INPUT} />
+			<input id="f-discount" name="discount" bind:value={f.discount.value} class={INPUT} />
 		</div>
 		<div class="sm:col-span-2">
 			<TagsField bind:tags suggestions={tagSuggestions} inputClass={INPUT} labelClass={LABEL} />
@@ -300,15 +321,15 @@
 	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 		<div>
 			<label class={LABEL} for="f-contact">שם איש קשר</label>
-			<input id="f-contact" name="contact_name" value={biz.contact_name ?? ''} class={INPUT} />
+			<input id="f-contact" name="contact_name" bind:value={f.contact_name.value} class={INPUT} />
 		</div>
 		<div>
 			<label class={LABEL} for="f-phone">טלפון</label>
-			<input id="f-phone" name="phone" dir="ltr" value={biz.phone ?? ''} class={INPUT} />
+			<input id="f-phone" name="phone" dir="ltr" bind:value={f.phone.value} class={INPUT} />
 		</div>
 		<div class="sm:col-span-2">
 			<label class={LABEL} for="f-email">אימייל בעל העסק</label>
-			<input id="f-email" name="email" type="email" dir="ltr" value={ownerEmail} class={INPUT} />
+			<input id="f-email" name="email" type="email" dir="ltr" bind:value={f.email.value} class={INPUT} />
 			<p class="mt-1 text-xs text-gray-500">
 				לא מוצג באתר. משמש לזיהוי בעל הכרטיסייה כשהוא נרשם למערכת.
 			</p>
@@ -323,19 +344,19 @@
 	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 		<div class="sm:col-span-2">
 			<label class={LABEL} for="f-address">כתובת מלאה</label>
-			<input id="f-address" name="address" value={biz.address ?? ''} class={INPUT} />
+			<input id="f-address" name="address" bind:value={f.address.value} class={INPUT} />
 		</div>
 		<div>
 			<label class={LABEL} for="f-city">עיר</label>
-			<input id="f-city" name="city" value={biz.city ?? ''} class={INPUT} />
+			<input id="f-city" name="city" bind:value={f.city.value} class={INPUT} />
 		</div>
 		<div>
 			<label class={LABEL} for="f-neighborhood">שכונה</label>
-			<input id="f-neighborhood" name="neighborhood" value={biz.neighborhood ?? ''} class={INPUT} />
+			<input id="f-neighborhood" name="neighborhood" bind:value={f.neighborhood.value} class={INPUT} />
 		</div>
 		<div class="sm:col-span-2">
 			<label class={LABEL} for="f-sales">אזור מכירה / שירות</label>
-			<input id="f-sales" name="sales_area" value={biz.sales_area ?? ''} class={INPUT} />
+			<input id="f-sales" name="sales_area" bind:value={f.sales_area.value} class={INPUT} />
 		</div>
 
 		<!-- מקומות נוספים: סניף שני, מחסן, קליניקה בעיר אחרת -->
@@ -538,7 +559,7 @@
 				name="video"
 				dir="ltr"
 				placeholder="https://youtube.com/watch?v=…"
-				value={linkValue('video')}
+				bind:value={f.video.value}
 				class={INPUT}
 			/>
 			<p class="mt-1 text-xs text-gray-500">מוטמע כנגן בכרטיסייה. ערוץ היוטיוב הוא שדה נפרד.</p>
@@ -603,7 +624,7 @@
 		{#each LINK_FIELDS as [k, lbl, ph] (k)}
 			<div>
 				<label class={LABEL} for="f-{k}">{lbl}</label>
-				<input id="f-{k}" name={k} dir="ltr" placeholder={ph} value={linkValue(k)} class={INPUT} />
+				<input id="f-{k}" name={k} dir="ltr" placeholder={ph} bind:value={linkFields[k].value} class={INPUT} />
 				{#if err(k)}<p class="mt-1 text-xs text-red-400">{err(k)}</p>{/if}
 			</div>
 		{/each}

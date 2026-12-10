@@ -1,7 +1,7 @@
 <script>
 	import Seo from '$lib/components/Seo.svelte';
 	import { enhance } from '$app/forms';
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { formDraft, clearDraft, resumeDraft } from '$lib/formDraft';
 
 	/** @type {{ form: any }} */
@@ -27,6 +27,17 @@
 	}
 
 	const v = $derived(form?.values ?? {});
+	/* שדות הטקסט: bind:value על state שנזרע פעם אחת, ולא value={…}: ב-SSR שדה value={…}
+	   נכתב מחדש כש-submitting משתנה ומוחק את מה שהוקלד, ותקלת רשת השאירה טופס ריק.
+	   שחזור הטיוטה משגר input בעצמו (ראו applyToForm ב-formDraft.ts), ולכן נקלט גם כאן. */
+	let vals = $state(
+		untrack(() => ({
+			business_name: v.business_name ?? '',
+			reporter_name: v.reporter_name ?? '',
+			reporter_contact: v.reporter_contact ?? ''
+		}))
+	);
+	let netError = $state('');
 	const errors = $derived(form?.errors ?? {});
 
 	const REASONS = [
@@ -69,6 +80,8 @@
 
 		{#if form?.error}
 			<div
+				id="report-error"
+				role="alert"
 				class="mb-6 rounded-xl border border-red-500/30 bg-red-900/20 p-4 text-center text-red-300"
 			>
 				{form.error}
@@ -93,6 +106,7 @@
 		<form
 			bind:this={formEl}
 			method="POST"
+			novalidate
 			use:formDraft={{
 				key: DRAFT_KEY,
 				exclude: DRAFT_EXCLUDE,
@@ -100,10 +114,29 @@
 			}}
 			use:enhance={() => {
 				submitting = true;
+				netError = '';
 				return async ({ result, update }) => {
-					if (result.type === 'redirect' || result.type === 'success') clearDraft(DRAFT_KEY);
-					await update();
-					submitting = false;
+					try {
+						// תקלת רשת / שרת שלא ענה: לא מרנדרים דף שגיאה (הוא מוחק את הדיווח) —
+						// הודעה ליד הכפתור, והטופס נשאר מלא
+						if (result.type !== 'success' && result.type !== 'failure' && result.type !== 'redirect') {
+							netError = 'השליחה לא הגיעה לשרת (תקלת רשת). הדיווח נשמר בדף — נסו שוב בעוד רגע.';
+							return;
+						}
+						if (result.type === 'redirect' || result.type === 'success') clearDraft(DRAFT_KEY);
+						await update();
+					} finally {
+						submitting = false;
+					}
+					// שגיאה מהשרת (בראש הטופס, או מתחת לשדה שחסר) — גוללים אליה כדי שתיראה.
+					// novalidate: הבדיקה היא של השרת, כי בדפדפן-פנים (וואטסאפ) בועת required לא מוצגת
+					if (result.type === 'failure') {
+						await tick();
+						(document.getElementById('report-error') ?? formEl?.querySelector('.err'))?.scrollIntoView({
+							block: 'center',
+							behavior: 'smooth'
+						});
+					}
 				};
 			}}
 			class="space-y-5 rounded-2xl border border-gray-800 bg-gray-900/40 p-6"
@@ -126,7 +159,7 @@
 					id="business_name"
 					name="business_name"
 					required
-					value={v.business_name ?? ''}
+					bind:value={vals.business_name}
 					class="field"
 				/>
 				{#if errors.business_name}<p class="err">{errors.business_name}</p>{/if}
@@ -161,7 +194,7 @@
 					<input
 						id="reporter_name"
 						name="reporter_name"
-						value={v.reporter_name ?? ''}
+						bind:value={vals.reporter_name}
 						class="field"
 					/>
 				</div>
@@ -172,12 +205,17 @@
 					<input
 						id="reporter_contact"
 						name="reporter_contact"
-						value={v.reporter_contact ?? ''}
+						bind:value={vals.reporter_contact}
 						class="field"
 					/>
 				</div>
 			</div>
 
+			{#if netError}
+				<p class="rounded-xl border border-red-500/30 bg-red-900/20 p-3 text-center text-sm font-bold text-red-300" role="alert">
+					{netError}
+				</p>
+			{/if}
 			<button
 				type="submit"
 				disabled={submitting}

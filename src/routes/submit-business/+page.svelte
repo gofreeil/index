@@ -198,9 +198,10 @@
 	let tags = $state(parseTags(form?.values?.tags));
 
 	/* ההצעות נגזרות ממה שכבר מולא בטופס, ולכן הן משתנות תוך כדי ההקלדה.
-	   השדות עצמם אינם bind:value אלא value חד-כיווני (כך עובד שחזור הטיוטה),
-	   ולכן הערכים נקראים מאירועי הטופס עצמו: מאזין אחד על ה-form, במקום
-	   לשנות עשרה שדות קיימים. שחזור הטיוטה משגר input/change בעצמו
+	   שדות הטקסט קשורים ל-live (bind:value) ולא value={…}: ב-SSR שדה value={…}
+	   נכתב מחדש בכל הרצה של אפקט התבנית (למשל submitting) ומוחק את מה שהוקלד,
+	   ותקלת רשת השאירה טופס ריק. שאר השדות (בורר, תיבות) נקראים מאירועי הטופס
+	   עצמו: מאזין אחד על ה-form. שחזור הטיוטה משגר input/change בעצמו
 	   (ראו applyToForm ב-formDraft.ts), ולכן גם הוא נקלט כאן. */
 	let live = $state({ ...(form?.values ?? {}) });
 
@@ -495,7 +496,7 @@
 					<label for="name" class="mb-1 block text-base font-medium text-gray-300"
 						>שם העסק / השירות *</label
 					>
-					<input id="name" name="name" required value={v.name ?? ''} class="field" />
+					<input id="name" name="name" required bind:value={live.name} class="field" />
 					{#if errors.name}<p class="err">{errors.name}</p>{/if}
 				</div>
 
@@ -526,7 +527,7 @@
 						<input
 							id="subcategory"
 							name="subcategory"
-							value={v.subcategory ?? ''}
+							bind:value={live.subcategory}
 							class="field"
 						/>
 					</div>
@@ -580,7 +581,7 @@
 						id="discount"
 						name="discount"
 						required
-						value={v.discount ?? ''}
+						bind:value={live.discount}
 						placeholder="למשל: 10% הנחה לחברי הקהילה"
 						class="field"
 					/>
@@ -604,7 +605,7 @@
 							id="contact_name"
 							name="contact_name"
 							required
-							value={v.contact_name ?? ''}
+							bind:value={live.contact_name}
 							class="field"
 						/>
 						{#if errors.contact_name}<p class="err">{errors.contact_name}</p>{/if}
@@ -617,7 +618,7 @@
 							name="phone"
 							type="tel"
 							required
-							value={v.phone ?? ''}
+							bind:value={live.phone}
 							class="field"
 						/>
 						{#if errors.phone}<p class="err">{errors.phone}</p>{/if}
@@ -632,7 +633,7 @@
 						name="email"
 						type="email"
 						required
-						value={v.email ?? ''}
+						bind:value={live.email}
 						class="field"
 					/>
 					{#if errors.email}<p class="err">{errors.email}</p>{/if}
@@ -640,7 +641,7 @@
 				<div class="grid gap-4 sm:grid-cols-3">
 					<div>
 						<label for="city" class="mb-1 block text-base font-medium text-gray-300">עיר</label>
-						<input id="city" name="city" value={v.city ?? ''} class="field" />
+						<input id="city" name="city" bind:value={live.city} class="field" />
 					</div>
 					<div>
 						<label for="neighborhood" class="mb-1 block text-base font-medium text-gray-300"
@@ -649,7 +650,7 @@
 						<input
 							id="neighborhood"
 							name="neighborhood"
-							value={v.neighborhood ?? ''}
+							bind:value={live.neighborhood}
 							class="field"
 						/>
 					</div>
@@ -660,7 +661,7 @@
 						<input
 							id="sales_area"
 							name="sales_area"
-							value={v.sales_area ?? ''}
+							bind:value={live.sales_area}
 							placeholder="ארצי / אונליין"
 							class="field"
 						/>
@@ -674,7 +675,7 @@
 						id="address"
 						name="address"
 						required
-						value={v.address ?? ''}
+						bind:value={live.address}
 						class="field"
 					/>
 					<p class="mt-1 text-sm text-gray-500">
@@ -848,7 +849,7 @@
 					<input
 						id="video"
 						name="video"
-						value={v.video ?? ''}
+						bind:value={live.video}
 						placeholder="https://youtube.com/watch?v=…"
 						class="field"
 					/>
@@ -884,7 +885,7 @@
 					{#each LINK_FIELDS as [k, lbl, ph] (k)}
 						<div>
 							<label for={k} class="mb-1 block text-base font-medium text-gray-300">{lbl}</label>
-							<input id={k} name={k} value={v[k] ?? ''} placeholder={ph} class="field" />
+							<input id={k} name={k} bind:value={live[k]} placeholder={ph} class="field" />
 							{#if errors[k]}<p class="err">{errors[k]}</p>{/if}
 						</div>
 					{/each}
