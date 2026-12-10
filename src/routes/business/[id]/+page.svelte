@@ -277,15 +277,14 @@
 	   כרטיסייה שלא נמסר עליה שום מקום אינה מקבלת מפה בכלל. מפה בלי ציור
 	   היא תצוגת כל הארץ, והיא נקראת כ"מגיע לכל מקום" — טענה שאיש לא כתב.
 	   אין מפה = גם החצי הזה של השורה נעלם, ו"על העסק" נפרש על כל הרוחב
-	   במקום להשאיר חצי מסך ריק. hasNavTarget מחליט על "נווט" שבטור התוכן. */
+	   במקום להשאיר חצי מסך ריק. hasNavTarget מחליט על "נווט" שליד הטלפון:
+	   רק כשיש כתובת (של העסק או של סניף). עיר או אזור בלבד אינם יעד
+	   לניווט — הם היו שולחים את הגולש למרכז העיר. */
 	const hasAreaMap = $derived(hasServiceMap(business));
 	const hasNavTarget = $derived(
 		!!(
-			business.address ||
-			business.city ||
-			business.neighborhood ||
-			business.branches?.length ||
-			(typeof business.lat === 'number' && typeof business.lng === 'number')
+			business.address?.trim() ||
+			business.branches?.some((/** @type {any} */ b) => b?.address?.trim())
 		)
 	);
 
@@ -683,39 +682,6 @@
 		</div>
 	{/if}
 
-	<!-- ── תעודות: מגירה נפרדת מהגלריה. בעל הכרטיסייה רואה אותה גם ריקה, עם קישור להוספה ── -->
-	{#if business.certificates?.length > 0 || data.canEdit}
-		<details class="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
-			<summary class="cursor-pointer text-sm font-bold text-gray-200">
-				📜 תעודות ורישיונות{business.certificates?.length ? ` (${business.certificates.length})` : ''}
-			</summary>
-			{#if business.certificates?.length > 0}
-				<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-					{#each business.certificates as cert, i (cert)}
-						<a href={cert} target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-white/5">
-							<img
-								src={cert}
-								alt="תעודה {i + 1} של {business.name}"
-								loading="lazy"
-								decoding="async"
-								class="aspect-[3/4] w-full object-cover"
-							/>
-						</a>
-					{/each}
-				</div>
-			{:else}
-				<p class="mt-3 text-sm text-gray-400">עוד לא הועלו תעודות.</p>
-			{/if}
-			{#if data.canEdit}
-				<a
-					href="/business/{business.documentId}/edit#certs"
-					class="mt-3 inline-block rounded-full border border-blue-500/40 bg-blue-600/10 px-4 py-1.5 text-sm font-bold text-blue-300 hover:bg-blue-600/20"
-					>＋ הוספת תעודה</a
-				>
-			{/if}
-		</details>
-	{/if}
-
 	<!-- ── על העסק, פרטי קשר ומפה ──────────────────────────
 	     המפה עומדת לאורך על חצי מסך — בעברית בצד שמאל, ובממשק האנגלי/הרוסי
 	     היא מתהפכת עם כיוון הקריאה. החצי השני נושא את התיאור *ואת* פרטי הקשר
@@ -782,16 +748,6 @@
 						{/if}
 					</dl>
 				{/if}
-
-				<!-- "נווט" צמוד לכתובת, בטור התוכן ולא מתחת למפה: שם הוא הוסיף
-				     שורה שלמה מתחת למפה הגבוהה, בזמן שמתחת לפרטי הקשר עמד מקום ריק.
-				     המפה מראה אזור שירות מקורב; הכפתור מוסר יעד מדויק לאפליקציה
-				     שמותקנת אצל הגולש. -->
-				{#if hasNavTarget}
-					<div class="mt-4">
-						<NavigateButton {business} />
-					</div>
-				{/if}
 			</div>
 
 			<!-- מפה אחת בכרטיסייה, והיא של אזורי השירות. מפת גוגל שישבה כאן
@@ -847,29 +803,66 @@
 	<!-- ── טלפון ───────────────────────────────────────────
 	     שיא הכרטיסייה, ולכן במרכז: המספר נחשף אחרי שהמבקר קרא את העסק.
 	     חוות הדעת יורדות מתחתיו — הן קריאה נוספת, לא תנאי להתקשרות.
-	     החשיפה עדיין נספרת בלחיצה (reveal_phone), כמו קודם. -->
-	{#if business.phone}
+	     החשיפה עדיין נספרת בלחיצה (reveal_phone), כמו קודם.
+	     "נווט" יושב באותה שורה, ורק כשיש כתובת: שתי הפעולות של "איך מגיעים
+	     אליו" ביחד. עסק בלי טלפון עם כתובת — השורה מציגה את "נווט" לבד. -->
+	{#if business.phone || hasNavTarget}
 		<section class="mt-6 border-t border-white/[0.08] pt-5 text-center">
-			<h2 class={H2}>{t.callNow}</h2>
-			<div class="mt-2.5">
-				{#if isPhoneRevealed}
-					<a
-						href="tel:{business.phone}"
-						onclick={logPhoneCall}
-						class="inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-lg font-semibold text-white transition hover:bg-blue-500"
-					>
-						<span dir="ltr">{business.phone}</span>
-					</a>
-				{:else}
-					<button
-						onclick={revealPhoneAndLog}
-						class="rounded-lg bg-blue-600 px-5 py-2.5 text-lg font-semibold text-white transition hover:bg-blue-500"
-					>
-						{t.revealPhone}
-					</button>
+			{#if business.phone}<h2 class={H2}>{t.callNow}</h2>{/if}
+			<div class="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+				{#if business.phone}
+					{#if isPhoneRevealed}
+						<a
+							href="tel:{business.phone}"
+							onclick={logPhoneCall}
+							class="inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-lg font-semibold text-white transition hover:bg-blue-500"
+						>
+							<span dir="ltr">{business.phone}</span>
+						</a>
+					{:else}
+						<button
+							onclick={revealPhoneAndLog}
+							class="rounded-lg bg-blue-600 px-5 py-2.5 text-lg font-semibold text-white transition hover:bg-blue-500"
+						>
+							{t.revealPhone}
+						</button>
+					{/if}
+				{/if}
+				{#if hasNavTarget}
+					<NavigateButton {business} size="lg" />
 				{/if}
 			</div>
 		</section>
+	{/if}
+
+	<!-- ── תעודות: מגירה נפרדת מהגלריה, מתחת לטלפון. מוצגת רק כשיש תעודה —
+	     בלי תעודות אין מגירה (גם לבעל הכרטיסייה; ההוספה בדף העריכה). ── -->
+	{#if business.certificates?.length > 0}
+		<details class="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+			<summary class="cursor-pointer text-sm font-bold text-gray-200">
+				📜 תעודות ורישיונות ({business.certificates.length})
+			</summary>
+			<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+				{#each business.certificates as cert, i (cert)}
+					<a href={cert} target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-white/5">
+						<img
+							src={cert}
+							alt="תעודה {i + 1} של {business.name}"
+							loading="lazy"
+							decoding="async"
+							class="aspect-[3/4] w-full object-cover"
+						/>
+					</a>
+				{/each}
+			</div>
+			{#if data.canEdit}
+				<a
+					href="/business/{business.documentId}/edit#certs"
+					class="mt-3 inline-block rounded-full border border-blue-500/40 bg-blue-600/10 px-4 py-1.5 text-sm font-bold text-blue-300 hover:bg-blue-600/20"
+					>＋ הוספת תעודה</a
+				>
+			{/if}
+		</details>
 	{/if}
 
 	<!-- הסיווג — השורה האחרונה של הכרטיסייה עצמה, ממש מעל חוות הדעת ובגוון

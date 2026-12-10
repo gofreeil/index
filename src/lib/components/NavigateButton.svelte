@@ -1,6 +1,6 @@
 <script>
 	// ─────────────────────────────────────────────────────────────
-	// NavigateButton — "נווט" מתחת לפרטי הקשר של הכרטיסייה.
+	// NavigateButton — "נווט" ליד הטלפון בכרטיסייה (size="lg" = באותו גודל כמוהו).
 	//
 	// המפה עונה על "איפה זה"; הכפתור הזה עונה על "קח אותי לשם" — ומוסר את
 	// היעד לאפליקציה שכבר מותקנת אצל הגולש, במקום לנסות לנווט בתוך האתר.
@@ -23,8 +23,8 @@
 	import { lang, translations } from '$lib/i18n';
 	import { branchLine } from '$lib/branches.js';
 
-	/** @type {{ business: any }} */
-	let { business } = $props();
+	/** @type {{ business: any, size?: 'md' | 'lg' }} */
+	let { business, size = 'md' } = $props();
 
 	let currentLang = $state('he');
 	lang.subscribe((v) => (currentLang = v));
@@ -187,7 +187,10 @@
 				aria-haspopup="menu"
 				aria-expanded={openIdx === i}
 				aria-label={places.length > 1 ? `${t.navigate} – ${p.name}` : undefined}
-				class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-base font-semibold text-white transition hover:bg-blue-500"
+				class="inline-flex items-center gap-2 rounded-lg bg-blue-600 font-semibold text-white transition hover:bg-blue-500 {size ===
+				'lg'
+					? 'px-5 py-2.5 text-lg'
+					: 'px-4 py-2 text-base'}"
 			>
 				<!-- חץ הניווט המקובל, אותו סימן שנושאות אפליקציות הניווט עצמן -->
 				<svg
