@@ -19,7 +19,10 @@ export async function notifyOwnerApproved(biz) {
 	const phone = String(biz.phone ?? '');
 	const message =
 		`שלום ${biz.contact_name || ''}, הכרטיס "${biz.name}" אושר ומופיע באתר:\n` +
-		`${SITE}/business/${biz.documentId}`;
+		`${SITE}/business/${biz.documentId}\n` +
+		`אתם רשאים תמיד לערוך אותו, להוסיף לו תמונות ואף וידאו (בהתחברות לאתר).\n` +
+		`מומלץ גם לנהל דרך האתר את ניהול הלקוחות שלכם:\n` +
+		`${SITE}/profile`;
 	const sent = await sendSms({ phone, name: biz.contact_name || '', message });
 	if (sent.ok) return { ok: true, text: `נשלח SMS על האישור אל ${phone}` };
 	console.error('[approvalSms] failed:', biz.documentId, sent.error);
