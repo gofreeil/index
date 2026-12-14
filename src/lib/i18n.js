@@ -248,7 +248,7 @@ export const translations = {
 		matchesLive: 'הכרטיסייה באוויר',
 		matchesPendingHint: 'הכרטיסייה כבר מוצגת באתר, אבל הבקשה שלכם לבעלות עדיין מחכה לאישור מנהל. אחרי האישור היא תופיע ב"העסקים שלי" ותוכלו לערוך אותה. אין צורך לעשות כלום.',
 		matchesOpenPage: 'לכרטיסייה',
-		editMyCard: 'עריכת הפרטים',
+		editMyCard: 'עריכת כרטיס העסק שלי',
 		// האזור האישי — הכרטיסיות והמודעות של המשתמש
 		myBusinesses: 'העסקים שלי',
 		myBusinessesEmpty: 'עדיין לא רשמת עסק במדריך.',
@@ -572,7 +572,7 @@ export const translations = {
 		matchesLive: 'Listing is live',
 		matchesPendingHint: 'The listing is already public, but your ownership request still awaits admin approval. Once approved it appears under your businesses and you can edit it. Nothing else to do.',
 		matchesOpenPage: 'View listing',
-		editMyCard: 'Edit details',
+		editMyCard: 'Edit my business card',
 		// My account — the user's own listings and ads
 		myBusinesses: 'My Businesses',
 		myBusinessesEmpty: "You haven't listed a business yet.",
@@ -894,7 +894,7 @@ export const translations = {
 		matchesLive: 'Карточка опубликована',
 		matchesPendingHint: 'Карточка уже видна на сайте, но ваш запрос на права ещё ждёт одобрения администратора. После одобрения она появится в ваших бизнесах, и вы сможете её редактировать. Больше ничего делать не нужно.',
 		matchesOpenPage: 'К карточке',
-		editMyCard: 'Редактировать данные',
+		editMyCard: 'Редактировать мою карточку бизнеса',
 		// Личный кабинет — бизнесы и объявления пользователя
 		myBusinesses: 'Мои бизнесы',
 		myBusinessesEmpty: 'Вы ещё не добавили бизнес в справочник.',
