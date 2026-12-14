@@ -169,6 +169,15 @@
 			✓ הכרטיסייה נשמרה
 		</div>
 	{/if}
+	{#if form?.notice}
+		<div
+			class="mb-4 rounded-xl border p-3 text-center {form.notice.ok
+				? 'border-green-500/30 bg-green-900/20 text-green-300'
+				: 'border-amber-500/30 bg-amber-900/20 text-amber-300'}"
+		>
+			{form.notice.text}
+		</div>
+	{/if}
 	{#if form?.error}
 		<div
 			class="mb-4 rounded-xl border border-red-500/30 bg-red-900/20 p-3 text-center text-red-300"

@@ -16,6 +16,7 @@ import { createClaim, decideClaim, invalidateClaims } from '$lib/server/claimsSt
 import { invalidatePendingCounts } from '$lib/server/pendingCounts.js';
 import { getTopQueries } from '$lib/server/searchStats.js';
 import { getPopularTags } from '$lib/server/tagPool.js';
+import { notifyOwnerApproved } from '$lib/server/approvalSms.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals }) {
@@ -75,7 +76,16 @@ export const actions = {
 		}
 		// טלפון/אימייל/סטטוס שהשתנו משנים את תוצאות מנוע ההתאמה
 		invalidateMatches();
-		return { saved: true };
+		const notice =
+			values.status === 'approved'
+				? await notifyOwnerApproved({
+						...current,
+						name: values.name ?? current.name,
+						contact_name: values.contact_name ?? current.contact_name,
+						phone: values.phone ?? current.phone
+					})
+				: null;
+		return { saved: true, notice };
 	},
 
 	/**

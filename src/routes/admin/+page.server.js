@@ -8,10 +8,12 @@ import {
 	listOpenReports,
 	setStatus,
 	deleteItem,
-	recomputeBusinessRating
+	recomputeBusinessRating,
+	getBusinessAdmin
 } from '$lib/server/strapi.js';
 import { invalidatePendingCounts } from '$lib/server/pendingCounts.js';
 import { autoMergePendingDuplicates } from '$lib/server/businessMerge.js';
+import { notifyOwnerApproved } from '$lib/server/approvalSms.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -66,6 +68,11 @@ export const actions = {
 		if (!documentId || !VALID[kind]?.includes(status)) {
 			return fail(400, { error: 'בקשה לא תקינה' });
 		}
+		// הכרטיס כפי שהיה לפני האישור — ממנו יודעים אם לעדכן את בעל העסק ב-SMS
+		const before =
+			kind === 'business' && status === 'approved'
+				? await getBusinessAdmin(documentId).catch(() => null)
+				: null;
 		try {
 			await setStatus(/** @type {any} */ (kind), documentId, status);
 		} catch (e) {
@@ -79,7 +86,8 @@ export const actions = {
 		}
 		// הבועה האדומה נגזרת ממטמון של דקה — מאפסים אותו כדי שהמספר ירד מיד
 		invalidatePendingCounts();
-		return { ok: true, kind, documentId, status };
+		const notice = await notifyOwnerApproved(before);
+		return { ok: true, kind, documentId, status, notice };
 	},
 
 	// מחיקה לצמיתות — סופר-אדמין בלבד. אדמין רגיל "מסיר" דרך הקפאה/דחייה.

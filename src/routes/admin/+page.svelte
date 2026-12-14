@@ -211,6 +211,15 @@
 				{form.error}
 			</div>
 		{/if}
+		{#if form?.notice}
+			<div
+				class="mb-4 rounded-xl border p-3 text-center {form.notice.ok
+					? 'border-green-500/30 bg-green-900/20 text-green-300'
+					: 'border-amber-500/30 bg-amber-900/20 text-amber-300'}"
+			>
+				{form.notice.text}
+			</div>
+		{/if}
 
 		<!-- ממתינים לאישור (עסקים חדשים) -->
 		{#if tab === 'pending'}
