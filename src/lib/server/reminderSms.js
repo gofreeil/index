@@ -18,6 +18,7 @@ import { env } from '$env/dynamic/private';
 import { normalizeShareLog, cleanRemoved } from '$lib/shareLogMerge.js';
 import { getUserPhone } from './strapi.js';
 import { sendSms, smsStatus } from './sms.js';
+import { allCrm } from './crmStore.js';
 import { getConfigValue, setConfigValue } from './configStore.js';
 import { SITE_URL } from '$lib/seo';
 
@@ -61,6 +62,33 @@ async function allShareLogs() {
 	return out;
 }
 
+/** מה נופל היום ב"ניהול העסק": לחזור ללקוח, משימה, תשלום. @param {string} today */
+async function crmToday(today) {
+	/** @type {Map<string, string[]>} */
+	const out = new Map();
+	for (const { userId, data } of await allCrm()) {
+		const lines = [
+			...data.clients
+				.filter((c) => c.followUp === today && c.stage !== 'לא רלוונטי')
+				.map((c) => `לחזור ל${c.name} ${c.phone}`.trim()),
+			...data.tasks
+				.filter((t) => t.due === today && t.done !== 'בוצעה')
+				.map((t) => `${t.time} ${t.title}`.trim()),
+			...data.money
+				.filter((m) => m.due === today && m.status === 'טרם שולם')
+				.map((m) => `${m.kind === 'הוצאה' ? 'לשלם' : 'לגבות'} ${m.amount} ₪: ${m.title}`)
+		];
+		if (lines.length) out.set(userId, lines);
+	}
+	return out;
+}
+
+/** @param {string[]} lines */
+function crmMessage(lines) {
+	const more = lines.length > 4 ? `\nועוד ${lines.length - 4}` : '';
+	return `💼 היום בעסק:\n${lines.slice(0, 4).join('\n')}${more}\n${SITE_URL}/manage`;
+}
+
 /**
  * @param {{ force?: boolean, now?: number }} [opts]
  * @returns {Promise<{ day: string, skipped?: string, users: number, sent: number, failed: number }>}
@@ -76,6 +104,10 @@ export async function sendTodayReminderSms({ force = false, now = Date.now() } =
 	let users = 0;
 	let sent = 0;
 	let failed = 0;
+	const crmLines = await crmToday(today).catch((e) => {
+		console.error('[reminder-sms] crm:', e instanceof Error ? e.message : e);
+		return new Map();
+	});
 	for (const item of await allShareLogs()) {
 		const userId = String(item?.label ?? '').replace(/^idx-shares:/, '');
 		const extra = item?.extra_fields ?? {};
@@ -86,6 +118,9 @@ export async function sendTodayReminderSms({ force = false, now = Date.now() } =
 			.filter((e) => e.remindAt && ilParts(e.remindAt).day === today)
 			.sort((a, b) => a.remindAt - b.remindAt);
 		if (!userId || !entries.length) continue;
+		// מי שיש לו גם תזכורות בניהול העסק מקבל SMS אחד על הכול
+		const extraLines = crmLines.get(userId) ?? [];
+		crmLines.delete(userId);
 		users++;
 
 		const phone = await getUserPhone(userId);
@@ -105,7 +140,19 @@ export async function sendTodayReminderSms({ force = false, now = Date.now() } =
 			const more = entries.length > 4 ? `\nועוד ${entries.length - 4}` : '';
 			message = `🔔 ${entries.length} תזכורות להיום:\n${names}${more}\nלרשימה: ${SITE_URL}/profile#sent`;
 		}
+		if (extraLines.length) message += `\n${crmMessage(extraLines)}`;
 		const r = await sendSms({ phone, message });
+		if (r.ok) sent++;
+		else {
+			failed++;
+			console.error(`[reminder-sms] user ${userId}:`, r.error);
+		}
+	}
+	for (const [userId, lines] of crmLines) {
+		users++;
+		const phone = await getUserPhone(userId);
+		if (!phone) continue;
+		const r = await sendSms({ phone, message: crmMessage(lines) });
 		if (r.ok) sent++;
 		else {
 			failed++;

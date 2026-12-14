@@ -22,7 +22,7 @@ export async function notifyOwnerApproved(biz) {
 		`${SITE}/business/${biz.documentId}\n` +
 		`אתם רשאים תמיד לערוך אותו, להוסיף לו תמונות ואף וידאו (בהתחברות לאתר).\n` +
 		`מומלץ גם לנהל דרך האתר את ניהול הלקוחות שלכם:\n` +
-		`${SITE}/profile`;
+		`${SITE}/manage`;
 	const sent = await sendSms({ phone, name: biz.contact_name || '', message });
 	if (sent.ok) return { ok: true, text: `נשלח SMS על האישור אל ${phone}` };
 	console.error('[approvalSms] failed:', biz.documentId, sent.error);

@@ -227,7 +227,7 @@
 <!-- מתג "כניסה כמשתמש רגיל" למנהלים (צף בפינה) -->
 <ViewAsUser admin={Boolean(data.isAdmin)} />
 <ProfileQuickMenu
-	items={data.user ? [{ href: '/profile#me', icon: '👤', label: 'הפרטים שלי' }, { href: '/profile#businesses', icon: '🏪', label: 'העסקים שלי' }, { href: '/profile#ads', icon: '📢', label: 'הפרסומות שלי' }, { href: '/submit-business', icon: '➕', label: 'הוספת עסק' }] : []}
+	items={data.user ? [{ href: '/profile#me', icon: '👤', label: 'הפרטים שלי' }, { href: '/profile#businesses', icon: '🏪', label: 'העסקים שלי' }, { href: '/profile#ads', icon: '📢', label: 'הפרסומות שלי' }, { href: '/manage', icon: '💼', label: 'ניהול העסק' }, { href: '/submit-business', icon: '➕', label: 'הוספת עסק' }] : []}
 	adminItems={[{ href: '/admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }]} userToggle={{ guest: true, admin: Boolean(data.isAdmin), superAdmin: Boolean(data.superAdmin) }}
 />
 <MobileAdPopup />

@@ -856,6 +856,14 @@
 
 	<!-- למי שלחתי — כל מי שקיבל ממני כרטיס עסק דרך השיתוף החכם, עם תזכורות
 	     למעקב. נשמר בחשבון — מכל מכשיר רואים אותו דבר. -->
+	<a
+		href="/manage"
+		class="my-3 flex items-center justify-between gap-2 rounded-2xl border border-blue-500/40 bg-blue-950/40 px-4 py-3 font-bold text-blue-200 hover:bg-blue-900/40"
+	>
+		<span>💼 ניהול העסק: לקוחות, ספקים, משימות וכספים</span>
+		<span aria-hidden="true">←</span>
+	</a>
+
 	<SentList {canShare} lang={currentLang} {t} />
 
 	<!-- היומן שלי — הערות לפי יום (נשמרות בחשבון), התזכורות מהטבלה, ויומן גוגל -->
