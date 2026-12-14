@@ -109,6 +109,15 @@ export function adminNav(isAdmin, superAdmin = false) {
 			desc: 'כניסות, כרטיסיות נצפות, ערים ומקורות תנועה',
 			navOnly: true
 		},
+		{
+			// ההסכם עצמו יושב באתר יוצאים לחירות, ונפתח רק לשני הצדדים שלו
+			href: 'https://gofreeil.com/contracts/professionals',
+			path: '/contracts',
+			icon: '📜',
+			label: 'הסכם',
+			title: 'הסכם ניהול וחתימה',
+			desc: 'קריאה וחתימה הדדית, באתר יוצאים לחירות'
+		},
 		...(superAdmin
 			? [
 					{
