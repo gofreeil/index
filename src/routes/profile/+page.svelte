@@ -199,7 +199,7 @@
 				id: 'claims',
 				icon: '🪪',
 				title: 'כרטיסיות שלך',
-				summary: openMatches > 0 ? `${openMatches} לדרישה` : `${matches.length} בטיפול`,
+				summary: openMatches > 0 ? `${openMatches} לדרישה` : `${matches.length} ממתין לאישור`,
 				alert: openMatches
 			});
 		}
@@ -572,7 +572,7 @@
 										m.status
 									)}"
 								>
-									{statusLabel(m.status)}
+									{m.status === 'approved' ? t.matchesLive : statusLabel(m.status)}
 								</span>
 							</div>
 							<p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
@@ -593,6 +593,7 @@
 							>
 								⏳ {t.matchesPending}
 							</span>
+							<p class="w-full text-xs text-gray-600 dark:text-gray-300">{t.matchesPendingHint}</p>
 						{:else}
 							<form
 								method="POST"

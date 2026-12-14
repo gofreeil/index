@@ -245,6 +245,8 @@ export const translations = {
 		matchesHint: 'מצאנו באתר כרטיסיות שהפרטים שלהן תואמים לכם. דרשו אותן כדי לערוך אותן.',
 		matchesClaim: 'דרוש בעלות',
 		matchesPending: 'הבקשה ממתינה לאישור',
+		matchesLive: 'הכרטיסייה באוויר',
+		matchesPendingHint: 'הכרטיסייה כבר מוצגת באתר, אבל הבקשה שלכם לבעלות עדיין מחכה לאישור מנהל. אחרי האישור היא תופיע ב"העסקים שלי" ותוכלו לערוך אותה. אין צורך לעשות כלום.',
 		matchesOpenPage: 'לכרטיסייה',
 		editMyCard: 'עריכת הפרטים',
 		// האזור האישי — הכרטיסיות והמודעות של המשתמש
@@ -567,6 +569,8 @@ export const translations = {
 		matchesHint: 'We found listings whose details match yours. Claim them to edit them.',
 		matchesClaim: 'Claim ownership',
 		matchesPending: 'Request awaiting approval',
+		matchesLive: 'Listing is live',
+		matchesPendingHint: 'The listing is already public, but your ownership request still awaits admin approval. Once approved it appears under your businesses and you can edit it. Nothing else to do.',
 		matchesOpenPage: 'View listing',
 		editMyCard: 'Edit details',
 		// My account — the user's own listings and ads
@@ -887,6 +891,8 @@ export const translations = {
 		matchesHint: 'Мы нашли карточки, данные которых совпадают с вашими. Заявите права на них.',
 		matchesClaim: 'Заявить права',
 		matchesPending: 'Запрос ожидает одобрения',
+		matchesLive: 'Карточка опубликована',
+		matchesPendingHint: 'Карточка уже видна на сайте, но ваш запрос на права ещё ждёт одобрения администратора. После одобрения она появится в ваших бизнесах, и вы сможете её редактировать. Больше ничего делать не нужно.',
 		matchesOpenPage: 'К карточке',
 		editMyCard: 'Редактировать данные',
 		// Личный кабинет — бизнесы и объявления пользователя
