@@ -382,7 +382,7 @@ export async function listUsersSlim() {
 }
 
 /**
- * רשומת המשתמש המלאה לפי מזהה, בטוקן השרת — לשכבת הזהות בלבד ("התחבר כ…", viewAsAuth.js).
+ * רשומת המשתמש המלאה לפי מזהה, בטוקן השרת — לשכבת הזהות בלבד (/api/me/avatar).
  * מכילה שדות רגישים: לעולם לא נשלחת ללקוח. null = לא נמצא; זורק כש-Strapi לא ענה.
  * @param {string|number} userId @returns {Promise<any|null>}
  */
@@ -397,23 +397,17 @@ export async function getUserRaw(userId) {
 }
 
 /**
- * כל המשתמשים בצורה רזה, עם התפקיד והחסימה — לבחירת אדם ב"התחבר כ…" (viewAsPeople.js).
- * @returns {Promise<{id:string,email:string,phone:string,name:string,app_role:string,blocked:boolean}[]>}
+ * רשומת המשתמש המלאה לפי אימייל (בלי הבדל אותיות), בטוקן השרת — לשכבת הזהות בלבד
+ * (החשבון המשותף "גולש לדוגמה", viewAsAuth.js). null = לא נמצא; זורק כש-Strapi לא ענה.
+ * @param {string} email @returns {Promise<any|null>}
  */
-export async function listUsersForPicker() {
-	// users-permissions מתעלם מ-pagination[...] ומחזיר הכול; start/limit הם הדפדוף שלו
-	const qs =
-		'fields[0]=email&fields[1]=phone&fields[2]=username&fields[3]=nickname&fields[4]=app_role&fields[5]=blocked' +
-		'&start=0&limit=-1&sort=id:asc';
-	const arr = await apiJson(`/api/users?${qs}`);
-	return (Array.isArray(arr) ? arr : []).map((u) => ({
-		id: String(u.id),
-		email: String(u.email ?? ''),
-		phone: String(u.phone ?? ''),
-		name: displayName(u),
-		app_role: String(u.app_role ?? ''),
-		blocked: !!u.blocked
-	}));
+export async function findUserByEmail(email) {
+	const qs = `filters[email][$eqi]=${encodeURIComponent(email)}&start=0&limit=2`;
+	const res = await api(`/api/users?${qs}`, { signal: AbortSignal.timeout(6000) });
+	if (!res.ok) throw new Error(`strapi /api/users?email → ${res.status}`);
+	const arr = await res.json().catch(() => null);
+	const hits = Array.isArray(arr) ? arr.filter((u) => String(u?.email ?? '').toLowerCase() === email.toLowerCase()) : [];
+	return hits.length === 1 ? hits[0] : null;
 }
 
 /** משתמש בודד (רזה) לבדיקות הגנה לפני שינוי תפקיד. @param {string|number} userId */

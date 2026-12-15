@@ -160,34 +160,37 @@
 	// תמונת הפרופיל לא נטענה (קישור שפג / חסום) → חוזרים לאות הראשונה
 	let avatarBroken = $state(false);
 
-	// "התחבר כ…" בתפריט הפרופיל (ProfileQuickMenu): פותח את הבחירה של הפס הצף ViewAsUser.
-	// בזמן צפייה (עוגיית view_as_on) הדרך חזרה היא הפס עצמו, ולכן אין כאן שורות.
+	// "צפה כ…" בתפריט הפרופיל (ProfileQuickMenu): גולש מחובר או אורח, לקריאה בלבד (/api/view-as).
+	// בזמן צפייה (עוגיית view_as_on) הדרך חזרה היא הפס הצף ViewAsUser, ולכן אין כאן שורות.
 	let viewingAs = $state(false);
 	$effect(() => {
 		viewingAs = /(?:^|;\s*)view_as_on=/.test(document.cookie);
 	});
-	async function enterGuest() {
+	/** @param {'member' | 'guest'} mode */
+	async function enterView(mode) {
 		try {
 			const res = await fetch('/api/view-as', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ mode: 'guest' })
+				body: JSON.stringify({ mode })
 			});
 			const out = await res.json().catch(() => ({}));
 			if (res.ok && out?.success) {
-				location.href = '/';
+				// גולש מחובר — אותו דף מחדש; אורח — לדף הבית (דף אישי היה שולח להתחברות)
+				if (mode === 'member') location.reload();
+				else location.href = '/';
 				return;
 			}
-			alert(out?.message || 'לא הצלחנו לעבור לתצוגת אורח — נסו שוב');
+			alert(out?.message || 'לא הצלחנו להחליף תצוגה — נסו שוב');
 		} catch {
-			alert('בעיית תקשורת — לא עברנו לתצוגת אורח. נסו שוב');
+			alert('בעיית תקשורת — התצוגה לא הוחלפה. נסו שוב');
 		}
 	}
 	const quickViews = $derived(
 		data.isAdmin && !viewingAs
 			? [
-					{ icon: '👥', label: 'התחבר כ…', pick: () => dispatchEvent(new Event('view-as:open')) },
-					{ icon: '👻', label: 'הכנס כאורח', pick: enterGuest }
+					{ icon: '👤', label: 'צפה כגולש מחובר', pick: () => enterView('member') },
+					{ icon: '👻', label: 'הכנס כאורח', pick: () => enterView('guest') }
 				]
 			: []
 	);
@@ -256,7 +259,7 @@
 <WelcomeScreen userName={user?.name || ''} />
 
 <MobileAdsDrawer />
-<!-- "התחבר כ…" למנהלים: צפייה בשם אדם אחר או כאורח, לקריאה בלבד (פס צף בפינה) -->
+<!-- "צפה כ…" למנהלים: צפייה כגולש מחובר או כאורח, לקריאה בלבד (פס צף בפינה) -->
 <ViewAsUser admin={Boolean(data.isAdmin)} />
 <ProfileQuickMenu
 	items={data.user ? [{ href: '/profile#me', icon: '👤', label: 'הפרטים שלי' }, { href: '/profile#businesses', icon: '🏪', label: 'העסקים שלי' }, { href: '/profile#ads', icon: '📢', label: 'הפרסומות שלי' }, { href: '/manage', icon: '💼', label: 'ניהול העסק' }, { href: '/submit-business', icon: '➕', label: 'הוספת עסק' }, ...(data.isAdmin ? [{ href: '/admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }] : [])] : []}

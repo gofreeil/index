@@ -7,7 +7,7 @@ import { setViewAs } from '$lib/server/viewAs.js';
 export function POST({ cookies, url }) {
 	clearSession(cookies);
 	markSignedOut(cookies, url);
-	// "התחבר כ…" נמשך עד ההתנתקות — אחרי כניסה מחדש רואים את התצוגה האמיתית
+	// "צפה כ…" נמשך עד ההתנתקות — אחרי כניסה מחדש רואים את התצוגה האמיתית
 	setViewAs(cookies, null);
 	return json({ success: true });
 }

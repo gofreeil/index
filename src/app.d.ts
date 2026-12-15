@@ -5,10 +5,10 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			user: { id: string; name: string; email: string; app_role: string | null; avatar?: string } | null;
-			/** "התחבר כ…" (lib/server/viewAs.js): הזהות האמיתית של המנהל/ת בזמן צפייה */
+			/** "צפה כ…" (lib/server/viewAs.js): הזהות האמיתית של המנהל/ת בזמן צפייה */
 			realUser?: { id: string; name: string; email: string; app_role: string | null; avatar?: string } | null;
-			/** "התחבר כ…": בשם מי צופים בבקשה הזאת (guest = אורח). בצפייה בשם אדם — לקריאה בלבד */
-			viewAs?: { guest: boolean; id: string; name: string };
+			/** "צפה כ…": איך צופים בבקשה הזאת — גולש מחובר או אורח. לקריאה בלבד */
+			viewAs?: { mode: 'member' | 'guest'; name: string };
 		}
 		interface PageData {
 			user?: { id: string; name: string; email: string; app_role: string | null } | null;

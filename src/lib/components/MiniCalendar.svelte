@@ -12,6 +12,7 @@
 	import { shareLog } from '$lib/shareLog.js';
 	import { mergeNotes } from '$lib/calendarNotes.js';
 	import { googleCalendarUrl } from '$lib/calendar.js';
+	import { accountKey } from '$lib/accountStorage.js';
 	import { collapsibleFloor } from '$lib/actions/collapsibleFloor';
 
 	/** @type {{ lang?: string, email?: string }} */
@@ -68,7 +69,8 @@
 	const tx = $derived(TEXT[lang] || TEXT.he);
 	const locale = $derived(LOCALE[lang] || 'he-IL');
 
-	const LS_NOTES = 'idx-calnotes';
+	// בזמן "צפה כ…" — מפתח נפרד (accountStorage.js), כדי שההערות של המנהל/ת לא יוצגו בצפייה
+	const LS_NOTES = accountKey('idx-calnotes');
 	const LS_TAB = 'idx-cal-tab';
 
 	/** @param {number} n */

@@ -17,14 +17,16 @@
 import { writable, get } from 'svelte/store';
 import { browser } from '$app/environment';
 import { cleanRemoved, normalizeShareLog, shareKeyOf } from '$lib/shareLogMerge.js';
+import { accountKey } from '$lib/accountStorage.js';
 
 /** @typedef {import('$lib/shareLogMerge.js').ShareEntry} ShareEntry */
 
-const KEY = 'idx-share-log';
+// בזמן "צפה כ…" — מפתחות נפרדים (accountStorage.js), כדי שהיומן של המנהל/ת לא יוצג בצפייה
+const KEY = accountKey('idx-share-log');
 /** מצבות מחיקה שעוד לא אושרו בשרת: { מפתח שורה: זמן מחיקה }. */
-const REMOVED_KEY = 'idx-share-removed';
+const REMOVED_KEY = accountKey('idx-share-removed');
 /** מי החשבון שהעותק המקומי שייך לו — דפדפן משותף לשני חשבונות לא יעביר רשימה מאחד לשני. */
-const OWNER_KEY = 'idx-share-log-owner';
+const OWNER_KEY = accountKey('idx-share-log-owner');
 /** הגרסה הקודמת שמרה רשימה נפרדת לכל כרטיסייה תחת המפתח הזה + מזהה. */
 const LEGACY_PREFIX = 'idx-smart-share:';
 const API = '/api/share-log';
