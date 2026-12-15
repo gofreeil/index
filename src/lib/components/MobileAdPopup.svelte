@@ -70,7 +70,25 @@
 				></div>
 			</div>
 
-			{#if popup.ad.card}
+			{#if popup.ad.card?.style.readyMade}
+				<!-- פרסומת מוכנה: התמונה שהמפרסם עיצב (ריבוע 1:1, READY_MADE_MOBILE)
+				     כמו שהיא, וכולה קישור. בלי קובץ לנייד מוצג קובץ המחשב, מוקטן. -->
+				<button
+					onclick={handleClose}
+					class="absolute top-2 left-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/55 text-xs font-bold text-white transition-colors hover:bg-black/80"
+					aria-label="סגור">{countdown}</button
+				>
+				<a
+					href={popup.ad.href}
+					target={popup.ad.internal ? undefined : '_blank'}
+					rel={popup.ad.internal ? undefined : 'noopener noreferrer'}
+					onclick={handleAdClick}
+					aria-label={popup.ad.title}
+					class="block aspect-square w-full bg-[#0f172a]"
+				>
+					<img src={popup.ad.image} alt={popup.ad.title} class="h-full w-full object-contain" />
+				</a>
+			{:else if popup.ad.card}
 				<!-- פרסומת משולמת: אותו כרטיס בדיוק כמו התצוגה בשלב 7 בבילדר -->
 				<MobileAdCard
 					title={popup.ad.title}

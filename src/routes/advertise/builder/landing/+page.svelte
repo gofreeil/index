@@ -149,6 +149,8 @@
 	let mobCtaX = $state(undefined);
 	/** @type {unknown} */
 	let mobCtaY = $state(undefined);
+	// פרסומת מוכנה (תמונה גמורה מהמפרסם) — אין סלוגן וטקסט בריחוף לדרוש
+	let readyMade = $state(false);
 	let diagHeight = $state(12);
 	let gradient = $state('linear-gradient(135deg, #f59e0b, #ea580c)');
 
@@ -232,6 +234,7 @@
 				mobSubY,
 				mobCtaX,
 				mobCtaY,
+				readyMade,
 				lpLogoAlign: lpAlign,
 				lpLogoBg: lpBg,
 				lpLogoSize: lpSize
@@ -544,6 +547,7 @@
 					mobSubY = d.mobSubY;
 					mobCtaX = d.mobCtaX;
 					mobCtaY = d.mobCtaY;
+					readyMade = d.readyMade === true;
 					diagHeight = typeof d.diagHeight === 'number' ? d.diagHeight : 12;
 					gradient = d.gradient ?? gradient;
 					lpAlign = d.lpLogoAlign === 'center' || d.lpLogoAlign === 'left' ? d.lpLogoAlign : 'right';
@@ -607,8 +611,7 @@
 		Boolean(
 			mainImage &&
 			title &&
-			subtitle &&
-			hoverText &&
+			(readyMade || (subtitle && hoverText)) &&
 			(phone || website) &&
 			(landingHeadline || landingPitch)
 		)
@@ -1282,10 +1285,12 @@
 				</div>
 
 				<ul class="checklist">
-					<li class:done={!!mainImage}><span>{mainImage ? '✅' : '⬜'}</span> התמונה הראשית</li>
-					<li class:done={!!title}><span>{title ? '✅' : '⬜'}</span> כותרת הפרסומת</li>
-					<li class:done={!!subtitle}><span>{subtitle ? '✅' : '⬜'}</span> סלוגן</li>
-					<li class:done={!!hoverText}><span>{hoverText ? '✅' : '⬜'}</span> טקסט בריחוף</li>
+					<li class:done={!!mainImage}><span>{mainImage ? '✅' : '⬜'}</span> {readyMade ? 'הפרסומת המוכנה' : 'התמונה הראשית'}</li>
+					<li class:done={!!title}><span>{title ? '✅' : '⬜'}</span> {readyMade ? 'שם העסק / כותרת' : 'כותרת הפרסומת'}</li>
+					{#if !readyMade}
+						<li class:done={!!subtitle}><span>{subtitle ? '✅' : '⬜'}</span> סלוגן</li>
+						<li class:done={!!hoverText}><span>{hoverText ? '✅' : '⬜'}</span> טקסט בריחוף</li>
+					{/if}
 					<li class:done={!!(phone || website)}>
 						<span>{phone || website ? '✅' : '⬜'}</span> דרך ליצירת קשר
 					</li>

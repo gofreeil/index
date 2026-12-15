@@ -38,6 +38,20 @@
 	const cornerSide = $derived(logoCornerSide(st, Boolean(ad.logo)));
 </script>
 
+{#if st.readyMade}
+<!-- פרסומת מוכנה: התמונה לבדה ביחס 3:10, כמו בטור (RightAdBanner) -->
+<div class="relative aspect-[3/10] w-36 overflow-hidden rounded-lg bg-gray-900 shadow-lg">
+	{#if ad.mainImage}
+		<img
+			src={ad.mainImage}
+			alt={ad.title}
+			loading="lazy"
+			decoding="async"
+			class="h-full w-full object-contain"
+		/>
+	{/if}
+</div>
+{:else}
 <!-- אותו כרטיס של RightAdBanner: עמודה ברוחב w-36, אזור תמונה ביחס
      144/450 ורצועת CTA מתחתיו — רק בלי ה-hover והקישור -->
 <div class="relative w-36 overflow-hidden rounded-lg bg-gray-900 shadow-lg" style={adStyleVars(st)}>
@@ -89,6 +103,7 @@
 		</div>
 	{/if}
 </div>
+{/if}
 
 <style>
 	/* עותק מדויק של שכבות הכרטיס ב-RightAdBanner — כדי שהתצוגה

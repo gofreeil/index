@@ -664,14 +664,24 @@
 							<div
 								class="relative h-32 w-full flex-shrink-0 overflow-hidden rounded-xl border border-white/10 md:h-40 md:w-40"
 							>
+								<!-- פרסומת מוכנה: כל התמונה נראית (contain), כמו באתר -->
 								<img
 									src={ad.mainImage}
 									alt={ad.title}
 									loading="lazy"
 									decoding="async"
-									class="h-full w-full object-cover"
-									use:adImgFit={parseAdImageFit(ad.mainImageFit)}
+									class="h-full w-full {ad.adStyle?.readyMade ? 'bg-gray-900 object-contain' : 'object-cover'}"
+									use:adImgFit={ad.adStyle?.readyMade
+										? { ...parseAdImageFit(ad.mainImageFit), enabled: false }
+										: parseAdImageFit(ad.mainImageFit)}
 								/>
+								{#if ad.adStyle?.readyMade}
+									<span
+										class="absolute right-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+										title="המפרסם העלה פרסומת גמורה משלו, והיא מוצגת כמו שהיא, בלי כותרת וסלוגן מעליה"
+										>פרסומת מוכנה</span
+									>
+								{/if}
 							</div>
 						{/if}
 
