@@ -16,6 +16,8 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 
 const COOKIE = 'idx-who';
+/** שם העוגייה — ל-hooks.server.js, שמסתיר אותה בזמן "צפה כ…" */
+export const REMEMBERED_COOKIE = COOKIE;
 const YEAR = 60 * 60 * 24 * 365;
 
 function secret() {

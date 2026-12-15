@@ -1,5 +1,5 @@
 import { verifyStrapiJwt, displayName } from '$lib/server/strapi';
-import { rememberUser, recallUser, rememberedId, forgetUser } from '$lib/server/rememberedUser.js';
+import { rememberUser, recallUser, rememberedId, forgetUser, REMEMBERED_COOKIE } from '$lib/server/rememberedUser.js';
 import { signedOutSince } from '$lib/server/signedOut.js';
 import { logAuth } from '$lib/server/authLog.js';
 import { getSiteProfile } from '$lib/server/profileStore';
@@ -154,6 +154,23 @@ async function identify(event) {
 const VIEW_AS_OPEN_PATH = /^\/(?:api\/view-as|api\/auth|auth)(?:\/|$)/;
 /** נתיבי ההתחברות — כניסה אליהם מבטלת את מצב האורח */
 const LOGIN_PATH = /^\/(?:api\/)?auth(?:\/|$)/;
+/** הנתיבים היחידים שרואים את עוגיות הכניסה של המנהל/ת בזמן צפייה: החלפה/חזרה והתנתקות */
+const REAL_SESSION_PATH = /^\/api\/(?:view-as|auth\/logout)(?:\/|$)/;
+/** עוגיות הכניסה והזהות של המנהל/ת — מוסתרות משאר הבקשה בזמן צפייה */
+const LOGIN_COOKIES = new Set([SESSION_COOKIE, SHARED_SSO_COOKIE, REMEMBERED_COOKIE]);
+
+/**
+ * בזמן צפייה עוגיות הכניסה של המנהל/ת "לא קיימות" לשאר הבקשה (דפים, API, דף ההתחברות), כדי
+ * שאף קוד לא יקרא מהן את הזהות האמיתית — למשל "המשך כ-<שם>" בדף ההתחברות. הן לא נמחקות:
+ * רק הקריאה מוסתרת, ו-cookies.set/delete ממשיכים לעבוד כרגיל.
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ */
+function hideLoginCookies(cookies) {
+	const get = cookies.get.bind(cookies);
+	const getAll = cookies.getAll.bind(cookies);
+	cookies.get = (name, opts) => (LOGIN_COOKIES.has(name) ? undefined : get(name, opts));
+	cookies.getAll = (opts) => getAll(opts).filter((c) => !LOGIN_COOKIES.has(c.name));
+}
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
@@ -204,6 +221,7 @@ async function viewAsHandle(event, resolve, fresh) {
 		return resolve(event);
 	}
 	event.locals.realUser = real;
+	if (!REAL_SESSION_PATH.test(path)) hideLoginCookies(cookies);
 	const name = VIEW_AS_NAMES[mode];
 	event.locals.viewAs = { mode, name };
 	event.locals.user = null;
