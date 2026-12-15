@@ -12,6 +12,7 @@
 // ============================================================
 
 import { env } from '$env/dynamic/private';
+import { assertWritable } from './viewAs.js';
 
 const STRAPI_URL = (env.STRAPI_URL || 'https://api.gofreeil.com').replace(/\/$/, '');
 const TOKEN = env.STRAPI_TOKEN || '';
@@ -20,6 +21,7 @@ export const SITE_NAME = 'מדריך בעלי מקצוע כשירים';
 
 /** @param {string} path @param {any} [init] */
 async function api(path, init = {}) {
+	assertWritable(init.method, path); // "התחבר כ…": בצפייה בשם אדם אחר שום כתיבה לא יוצאת (viewAs.js)
 	/** @type {Record<string, string>} */
 	const headers = { 'Content-Type': 'application/json', ...(init.headers || {}) };
 	if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;

@@ -1,11 +1,12 @@
-import { verifyStrapiJwt } from '$lib/server/strapi';
-import { SESSION_COOKIE, SHARED_SSO_COOKIE } from '$lib/server/session';
+import { getUserRaw } from '$lib/server/strapi';
 import { myAvatarResponse } from '$lib/server/userAvatar.js';
 
-/** GET /api/me/avatar — תמונת פרופיל שהועלתה ידנית של המשתמש המחובר (ראה userAvatar.js) */
-export async function GET({ cookies }) {
-	const jwt = cookies.get(SESSION_COOKIE) || cookies.get(SHARED_SSO_COOKIE);
-	const r = jwt ? await verifyStrapiJwt(jwt) : null;
-	const me = r && 'me' in r ? r.me : null;
+/**
+ * GET /api/me/avatar — תמונת פרופיל שהועלתה ידנית של המשתמש המחובר (ראה userAvatar.js).
+ * לפי הזהות שה-hook כבר אימת (locals.user), ולא מה-JWT שבעוגייה: ב"התחבר כ…" הזהות היא של
+ * האדם שבשמו צופים, והעוגייה של המנהל/ת (lib/server/viewAs.js).
+ */
+export async function GET({ locals }) {
+	const me = locals.user ? await getUserRaw(locals.user.id).catch(() => null) : null;
 	return myAvatarResponse(me?.avatar_url);
 }

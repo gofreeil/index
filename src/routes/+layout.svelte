@@ -160,6 +160,38 @@
 	// תמונת הפרופיל לא נטענה (קישור שפג / חסום) → חוזרים לאות הראשונה
 	let avatarBroken = $state(false);
 
+	// "התחבר כ…" בתפריט הפרופיל (ProfileQuickMenu): פותח את הבחירה של הפס הצף ViewAsUser.
+	// בזמן צפייה (עוגיית view_as_on) הדרך חזרה היא הפס עצמו, ולכן אין כאן שורות.
+	let viewingAs = $state(false);
+	$effect(() => {
+		viewingAs = /(?:^|;\s*)view_as_on=/.test(document.cookie);
+	});
+	async function enterGuest() {
+		try {
+			const res = await fetch('/api/view-as', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ mode: 'guest' })
+			});
+			const out = await res.json().catch(() => ({}));
+			if (res.ok && out?.success) {
+				location.href = '/';
+				return;
+			}
+			alert(out?.message || 'לא הצלחנו לעבור לתצוגת אורח — נסו שוב');
+		} catch {
+			alert('בעיית תקשורת — לא עברנו לתצוגת אורח. נסו שוב');
+		}
+	}
+	const quickViews = $derived(
+		data.isAdmin && !viewingAs
+			? [
+					{ icon: '👥', label: 'התחבר כ…', pick: () => dispatchEvent(new Event('view-as:open')) },
+					{ icon: '👻', label: 'הכנס כאורח', pick: enterGuest }
+				]
+			: []
+	);
+
 	// קודי הדגלים ב-flagcdn (ISO 3166-1 alpha-2) — אותו מקור דגלים כמו בשאר
 	// אתרי הרשת, במקום אימוג'י שלא נתמך ב-Windows.
 	/** @type {Record<string, string>} */
@@ -224,11 +256,11 @@
 <WelcomeScreen userName={user?.name || ''} />
 
 <MobileAdsDrawer />
-<!-- מתג "כניסה כמשתמש רגיל" למנהלים (צף בפינה) -->
+<!-- "התחבר כ…" למנהלים: צפייה בשם אדם אחר או כאורח, לקריאה בלבד (פס צף בפינה) -->
 <ViewAsUser admin={Boolean(data.isAdmin)} />
 <ProfileQuickMenu
-	items={data.user ? [{ href: '/profile#me', icon: '👤', label: 'הפרטים שלי' }, { href: '/profile#businesses', icon: '🏪', label: 'העסקים שלי' }, { href: '/profile#ads', icon: '📢', label: 'הפרסומות שלי' }, { href: '/manage', icon: '💼', label: 'ניהול העסק' }, { href: '/submit-business', icon: '➕', label: 'הוספת עסק' }] : []}
-	adminItems={[{ href: '/admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }]} userToggle={{ guest: true, admin: Boolean(data.isAdmin), superAdmin: Boolean(data.superAdmin) }}
+	items={data.user ? [{ href: '/profile#me', icon: '👤', label: 'הפרטים שלי' }, { href: '/profile#businesses', icon: '🏪', label: 'העסקים שלי' }, { href: '/profile#ads', icon: '📢', label: 'הפרסומות שלי' }, { href: '/manage', icon: '💼', label: 'ניהול העסק' }, { href: '/submit-business', icon: '➕', label: 'הוספת עסק' }, ...(data.isAdmin ? [{ href: '/admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }] : [])] : []}
+	views={quickViews}
 />
 <MobileAdPopup />
 

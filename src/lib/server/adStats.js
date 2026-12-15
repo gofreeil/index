@@ -15,6 +15,7 @@
 // ============================================================
 
 import { env } from '$env/dynamic/private';
+import { assertWritable } from './viewAs.js';
 
 const STRAPI_URL = (env.STRAPI_URL || 'https://api.gofreeil.com').replace(/\/$/, '');
 const TOKEN = env.STRAPI_TOKEN || '';
@@ -54,6 +55,7 @@ const SHORT_KEYS = ['i', 'c', 'v', 'l'];
 
 /** @param {string} path @param {any} [init] */
 async function api(path, init = {}) {
+	assertWritable(init.method, path); // "התחבר כ…": בצפייה בשם אדם אחר שום כתיבה לא יוצאת (viewAs.js)
 	const headers = /** @type {Record<string,string>} */ ({ ...(init.headers || {}) });
 	if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
 	if (init.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';

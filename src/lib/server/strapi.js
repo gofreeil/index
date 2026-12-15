@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import { env } from '$env/dynamic/private';
-import { viewingAsUser, viewingAsAdmin } from './viewAs.js';
+import { assertWritable } from './viewAs.js';
 import { isPossiblySameBusiness } from '$lib/businessDedupe.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -19,6 +19,8 @@ const TOKEN = env.STRAPI_TOKEN || '';
 
 /** @param {string} path @param {any} [init] */
 async function api(path, init = {}) {
+	// "התחבר כ…" (viewAs.js): בצפייה בשם אדם אחר שום כתיבה לא יוצאת
+	assertWritable(init.method, path);
 	const headers = /** @type {Record<string,string>} */ ({ ...(init.headers || {}) });
 	const bearer = init.token ?? TOKEN;
 	if (bearer) headers.Authorization = `Bearer ${bearer}`;
@@ -217,7 +219,7 @@ export async function strapiGoogleUpsert(email, name, { emailVerified = false } 
 
 // ── Businesses (idx-business) ────────────────────────────────
 
-const OWNER_EMAIL = 'yahavanter@gmail.com';
+export const OWNER_EMAIL = 'yahavanter@gmail.com';
 
 /**
  * סופר-אדמין — בעל האתר או app_role=super_admin. בנוסף לכל סמכויות האדמין,
@@ -225,11 +227,10 @@ const OWNER_EMAIL = 'yahavanter@gmail.com';
  * @param {any} me
  */
 const isSuperAdmin = (me) => {
-	if (viewingAsUser()) return false; // מנהל/ת במצב "תצוגת משתמש רגיל"
 	const email = String(me?.email ?? '')
 		.trim()
 		.toLowerCase();
-	return !viewingAsAdmin() && (email === OWNER_EMAIL || me?.app_role === 'super_admin');
+	return email === OWNER_EMAIL || me?.app_role === 'super_admin';
 };
 export { isSuperAdmin };
 
@@ -240,9 +241,7 @@ export { isSuperAdmin };
  * @param {any} me
  */
 const isPrivileged = (me) => {
-	if (viewingAsUser()) return false; // מנהל/ת במצב "תצוגת משתמש רגיל"
 	if (isSuperAdmin(me)) return true;
-	if (viewingAsAdmin() && (me?.app_role === 'super_admin' || String(me?.email ?? '').trim().toLowerCase() === OWNER_EMAIL)) return true;
 	return me?.app_role === 'idx_admin';
 };
 export { isPrivileged };
@@ -380,6 +379,41 @@ export async function listUsersSlim() {
 		if (rows.length < 100) break;
 	}
 	return out;
+}
+
+/**
+ * רשומת המשתמש המלאה לפי מזהה, בטוקן השרת — לשכבת הזהות בלבד ("התחבר כ…", viewAsAuth.js).
+ * מכילה שדות רגישים: לעולם לא נשלחת ללקוח. null = לא נמצא; זורק כש-Strapi לא ענה.
+ * @param {string|number} userId @returns {Promise<any|null>}
+ */
+export async function getUserRaw(userId) {
+	const res = await api(`/api/users/${encodeURIComponent(String(userId))}`, {
+		signal: AbortSignal.timeout(6000)
+	});
+	if (res.status === 404 || res.status === 400) return null;
+	if (!res.ok) throw new Error(`strapi /api/users/:id → ${res.status}`);
+	const u = await res.json().catch(() => null);
+	return u?.id ? u : null;
+}
+
+/**
+ * כל המשתמשים בצורה רזה, עם התפקיד והחסימה — לבחירת אדם ב"התחבר כ…" (viewAsPeople.js).
+ * @returns {Promise<{id:string,email:string,phone:string,name:string,app_role:string,blocked:boolean}[]>}
+ */
+export async function listUsersForPicker() {
+	// users-permissions מתעלם מ-pagination[...] ומחזיר הכול; start/limit הם הדפדוף שלו
+	const qs =
+		'fields[0]=email&fields[1]=phone&fields[2]=username&fields[3]=nickname&fields[4]=app_role&fields[5]=blocked' +
+		'&start=0&limit=-1&sort=id:asc';
+	const arr = await apiJson(`/api/users?${qs}`);
+	return (Array.isArray(arr) ? arr : []).map((u) => ({
+		id: String(u.id),
+		email: String(u.email ?? ''),
+		phone: String(u.phone ?? ''),
+		name: displayName(u),
+		app_role: String(u.app_role ?? ''),
+		blocked: !!u.blocked
+	}));
 }
 
 /** משתמש בודד (רזה) לבדיקות הגנה לפני שינוי תפקיד. @param {string|number} userId */
