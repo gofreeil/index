@@ -1,9 +1,9 @@
 // ============================================================
 // adminNotify.js — הודעות לתיבת ההודעות של האדמינים.
 //
-// כל התראה נכתבת לשני אוספים ב-Strapi המשותף: messages מפעיל את ה-SMS
-// לנייד של האדמין (השורה הראשונה בלבד + הקישור האחרון), ו-items הוא מה
-// שתיבת ההודעות באתר קהילה בשכונה מציגה בפועל. כל מה שנכנס לתור אישורים כאן
+// כל התראה נכתבת לאוסף messages ב-Strapi המשותף. הבאקאנד שולח ממנה SMS
+// לאדמין (השורה הראשונה בלבד + הקישור האחרון) ומעתיק אותה לתיבת ההודעות
+// באתר קהילה בשכונה (message/lifecycles.ts). כל מה שנכנס לתור אישורים כאן
 // (פרסומת חדשה, בקשת בעלות) צריך לשלוח הודעה — אחרת הבקשה יושבת
 // בפאנל ואיש לא יודע עליה עד שנכנסים במקרה.
 //
@@ -76,32 +76,11 @@ async function post(path, data) {
 	if (!res.ok) throw new Error(`${path} → ${res.status}`);
 }
 
-/** כותב את ההתראה לתיבה שמוצגת בקהילה. הסוג idx_alert אינו ברשימת סוגי ה-SMS
- *  של הבאקאנד, ולכן לא יוצא מכאן SMS שני. @param {number} receiver @param {string} content */
-async function postInboxItem(receiver, content) {
-	const user = await api(`/api/users/${receiver}`).then((r) => (r.ok ? r.json() : null));
-	const [label, ...body] = content.split('\n');
-	await post('/api/items', {
-		label,
-		category: 'message',
-		description: body.join('\n'),
-		icon: '🔔',
-		// התיבה מזהה את בעליה לפי external_id, ורק בלעדיו לפי המזהה המספרי
-		user_id: user?.external_id ?? String(receiver),
-		status1: 'active',
-		publishedAt: new Date().toISOString(),
-		extra_fields: { type: 'idx_alert', read: false }
-	});
-}
-
 /** שולח הודעה אחת לכל נמען. כשל באחת הכתיבות לא עוצר את השאר.
  *  @param {number[]} receivers @param {string} content */
 export async function sendMessages(receivers, content) {
 	const results = await Promise.allSettled(
-		receivers.flatMap((receiver) => [
-			post('/api/messages', { receiver, content, read: false }),
-			postInboxItem(receiver, content)
-		])
+		receivers.map((receiver) => post('/api/messages', { receiver, content, read: false }))
 	);
 	for (const r of results) if (r.status === 'rejected') console.error('adminNotify:', r.reason);
 }
