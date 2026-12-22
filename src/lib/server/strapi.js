@@ -28,6 +28,10 @@ async function api(path, init = {}) {
 		headers['Content-Type'] = 'application/json';
 	}
 	const res = await fetch(`${STRAPI_URL}${path}`, { ...init, headers });
+	// עסק נוסף/נערך/אושר/נמחק, או שהדירוג שלו עודכן — דף הבית יציג את זה מיד (מונה צפיות לא נחשב)
+	if (init.method && path.startsWith('/api/idx-businesses') && !path.endsWith('/view')) {
+		approvedCache = null;
+	}
 	return res;
 }
 
@@ -360,25 +364,17 @@ export async function setUserProfile(userId, patch) {
  * @returns {Promise<{id:string,email:string,phone:string,name:string}[]>}
  */
 export async function listUsersSlim() {
-	/** @type {{id:string,email:string,phone:string,name:string}[]} */
-	const out = [];
-	for (let page = 1; page <= 10; page++) {
-		const qs =
-			'fields[0]=email&fields[1]=phone&fields[2]=username&fields[3]=nickname' +
-			`&pagination[pageSize]=100&pagination[page]=${page}&sort=id:asc`;
-		const arr = await apiJson(`/api/users?${qs}`);
-		const rows = Array.isArray(arr) ? arr : [];
-		out.push(
-			...rows.map((u) => ({
-				id: String(u.id),
-				email: String(u.email ?? ''),
-				phone: String(u.phone ?? ''),
-				name: displayName(u)
-			}))
-		);
-		if (rows.length < 100) break;
-	}
-	return out;
+	// בקשה אחת: /api/users מתעלם מ-pagination ומחזיר את כולם. לולאת עמודים כאן משכה
+	// את כל הרשימה 10 פעמים ברצף, ועיכבה כל כניסה של מנהל לאתר
+	const arr = await apiJson(
+		'/api/users?fields[0]=email&fields[1]=phone&fields[2]=username&fields[3]=nickname&sort=id:asc'
+	);
+	return (Array.isArray(arr) ? arr : []).map((u) => ({
+		id: String(u.id),
+		email: String(u.email ?? ''),
+		phone: String(u.phone ?? ''),
+		name: displayName(u)
+	}));
 }
 
 /**
@@ -431,11 +427,24 @@ export async function setUserRole(userId, role) {
 
 const BIZ_POPULATE = 'populate[logo]=true&populate[banners]=true';
 
+// דף הבית שולף את כל העסקים בכל כניסה (~240KB). מטמון של דקה, וכניסות במקביל חולקות שליפה אחת
+const APPROVED_TTL_MS = 60_000;
+/** @type {{ at: number, rows: Promise<any[]> } | null} */
+let approvedCache = null;
+
 /** כל העסקים המאושרים, ממוינים מהחדש לישן. @returns {Promise<any[]>} */
-export async function listApprovedBusinesses() {
+export function listApprovedBusinesses() {
+	if (approvedCache && Date.now() - approvedCache.at < APPROVED_TTL_MS) return approvedCache.rows;
 	const qs = `filters[status][$eq]=approved&${BIZ_POPULATE}&sort=createdAt:desc&pagination[pageSize]=1000`;
-	const data = await apiJson(`/api/idx-businesses?${qs}`);
-	return Array.isArray(data?.data) ? data.data : [];
+	const rows = apiJson(`/api/idx-businesses?${qs}`, { signal: AbortSignal.timeout(15_000) }).then(
+		(data) => (Array.isArray(data?.data) ? data.data : [])
+	);
+	const entry = { at: Date.now(), rows };
+	approvedCache = entry;
+	rows.catch(() => {
+		if (approvedCache === entry) approvedCache = null; // כשל לא נשמר במטמון
+	});
+	return rows;
 }
 
 /**
