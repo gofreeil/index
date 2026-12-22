@@ -154,21 +154,23 @@ const normUrl = (v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v);
 /** @param {{ values: any, reuse: { status?: string } | null | undefined, submitterEmail?: string | null, documentId?: string, fitted?: string[] }} info */
 async function notifyAdminsNewBusiness({ values, reuse, submitterEmail, documentId, fitted = [] }) {
 	const resubmitted = reuse?.status === 'rejected';
+	// השם בשורה הראשונה: רק היא נכנסת ל-SMS
 	const head = reuse
 		? resubmitted
-			? `↩️ הגשה חוזרת של עסק שנדחה — ${SITE_NAME}\n`
-			: `🔄 עדכון לבקשה שממתינה לאישור — ${SITE_NAME}\n`
-		: `🏪 עסק חדש ממתין לאישור — ${SITE_NAME}\n`;
+			? `↩️ הגשה חוזרת של עסק שנדחה: "${values.name}" — ${SITE_NAME}\n`
+			: `🔄 עדכון לבקשה שממתינה לאישור: "${values.name}" — ${SITE_NAME}\n`
+		: `🏪 עסק חדש ממתין לאישור: "${values.name}" — ${SITE_NAME}\n`;
 	const content =
 		head +
-		`עסק: "${values.name}"\n` +
 		`קטגוריה: ${values.category}${values.subcategory ? ` — ${values.subcategory}` : ''}\n` +
 		(values.city ? `עיר: ${values.city}\n` : '') +
 		`איש קשר: ${values.contact_name} · ${values.phone}\n` +
 		`אימייל בעל העסק: ${values.email}\n` +
 		`מי הגיש: ${submitterEmail || 'הגשה ללא התחברות'}\n` +
-		(fitted.length ? `⚠️ שדות שהותאמו לאורך המותר: ${fitted.join(', ')}
-` : '') +
+		(fitted.length
+			? `⚠️ שדות שהותאמו לאורך המותר: ${fitted.join(', ')}
+`
+			: '') +
 		(resubmitted ? `הבקשה הקודמת נדחתה והוחזרה לתור עם הפרטים המתוקנים.\n` : '') +
 		`ממתין לאישור ב-index.gofreeil.com/admin?tab=pending` +
 		(documentId ? `\nלעריכה והודעת ווצאפ: index.gofreeil.com/admin/business/${documentId}` : '');

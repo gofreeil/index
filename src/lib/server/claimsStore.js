@@ -224,8 +224,7 @@ function matchLabel(c) {
  *  @param {Claim} c */
 async function notifyAdminsNewClaim(c) {
 	const content =
-		`🪪 בקשת בעלות על כרטיסייה — ${SITE_NAME}\n` +
-		`כרטיסייה: "${c.bizName || c.bizDocId}"\n` +
+		`🪪 בקשת בעלות על "${c.bizName || c.bizDocId}" — ${SITE_NAME}\n` +
 		`מי ביקש: ${c.userName || 'ללא שם'}${c.userEmail ? ` (${c.userEmail})` : ''}\n` +
 		(c.userPhone ? `טלפון בפרופיל: ${c.userPhone}\n` : '') +
 		`התאמה: ${matchLabel(c)}\n` +

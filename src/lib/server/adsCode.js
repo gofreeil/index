@@ -45,8 +45,9 @@ export async function notifyAdminsNewAd(info) {
 	// פרסומת, והאישור מחליף את הישנה במקום להוסיף פרסומת שנייה לצידה.
 	const isUpdate = Boolean(info.replacesTitle);
 	const content =
-		(isUpdate ? `🔄 עדכון לפרסומת קיימת — ${SITE_NAME}\n` : `📢 בקשת פרסום חדשה — ${SITE_NAME}\n`) +
-		`פרסומת: "${info.adTitle}"\n` +
+		(isUpdate
+			? `🔄 עדכון לפרסומת "${info.adTitle}" — ${SITE_NAME}\n`
+			: `📢 בקשת פרסום חדשה: "${info.adTitle}" — ${SITE_NAME}\n`) +
 		(isUpdate
 			? `הגרסה הקודמת: "${info.replacesTitle}"${info.replacesLive ? '' : ' (לא על האתר)'}\n`
 			: '') +
