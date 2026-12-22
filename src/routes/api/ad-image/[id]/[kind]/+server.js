@@ -8,8 +8,7 @@ import { immutableImageResponse } from '$lib/server/inlineImage.js';
 // גם בדפדפן וגם בקצה של Vercel — אחרי הבקשה הראשונה התמונה כבר לא יוצאת
 // שוב מהשרת, ולא נספרת שוב במכסת ה-Origin Transfer.
 //
-// מוגש רק מפרסומות מאושרות (getApprovedAdImage נשען על רשימת המאושרות
-// שב-cache), כך שתמונות של פרסומת ממתינה/נדחית אינן נחשפות דרך ניחוש מזהה.
+// מוגש רק מפרסומות מאושרות (נבדק ב-getApprovedAdImage), כך שתמונות של פרסומת ממתינה/נדחית אינן נחשפות דרך ניחוש מזהה.
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params }) {

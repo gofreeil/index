@@ -162,7 +162,10 @@ function fromStrapi(s) {
 		logo,
 		mainImage,
 		// התמונה לנייד נכנסת לחותם רק כשהיא קיימת - כך החותם של מודעות ותיקות לא משתנה
-		imgVersion: imageStamp(logo, mainImage, ...landingImages, ...(mobileImage ? [mobileImage] : [])),
+		// ברשימה הרזה (fetchApprovedLight) אין תמונות לגזור מהן - השרת שולח את החותם
+		imgVersion:
+			s.img_version ??
+			imageStamp(logo, mainImage, ...landingImages, ...(mobileImage ? [mobileImage] : [])),
 		landing: s.landing ?? emptyLanding(),
 		// ערכי ההגשה הארוזים ב-landing (ראו כותרת הקובץ)
 		mainImageFit: parseAdImageFit(s.landing?._mainImageFit),
@@ -237,6 +240,7 @@ const listInflight = new Map();
 
 function invalidateAds() {
 	listCache.clear();
+	lightCache.at = 0;
 }
 
 /** @param {AdStatus} status @returns {Promise<SubmittedAd[]>} */
@@ -439,6 +443,47 @@ export async function listApproved() {
 	return withoutReplaced([...ads]).sort(byDisplayOrder);
 }
 
+// ── הרשימה הרזה לתצוגה באתר ──
+// ה-layout רץ בכל כניסה, והרשימה המלאה שוקלת ~11MB (תמונות base64 של כל אתרי הרשת).
+// כל מופע שרת חדש משך אותה לפני שהדף נשלח - וכניסה לאתר נתקעה לשניות ארוכות.
+// light=1 (community-backend, submitted-ad controller) מחזיר 'data:' במקום כל תמונה.
+// לקריאה בלבד: אסור לכתוב רשומה כזו חזרה ל-Strapi, התמונות שלה יימחקו.
+const LIGHT_TIMEOUT_MS = 5000;
+/** @type {{ at: number, ads: SubmittedAd[] }} */
+let lightCache = { at: 0, ads: [] };
+/** @type {Promise<SubmittedAd[]> | null} */
+let lightInflight = null;
+
+/** @returns {Promise<SubmittedAd[]>} */
+async function fetchApprovedLight() {
+	const qs =
+		`light=1&site=${SITE_ID}&filters[ad_status][$eq]=approved` +
+		'&sort=submitted_at:desc&pagination[pageSize]=100';
+	const res = await api(`${ENDPOINT}?${qs}`, { signal: AbortSignal.timeout(LIGHT_TIMEOUT_MS) });
+	if (!res.ok) throw new Error(`strapi submitted-ads light → ${res.status}`);
+	const data = await res.json();
+	return (Array.isArray(data?.data) ? data.data : []).filter(belongsToThisSite).map(fromStrapi);
+}
+
+/** לעולם לא זורק: בתקלה מוצגת הרשימה האחרונה, וניסיון חוזר רק אחרי TTL_REVIEW. */
+function listApprovedLight() {
+	if (Date.now() - lightCache.at < TTL_ADS) return Promise.resolve(lightCache.ads);
+	lightInflight ??= fetchApprovedLight()
+		.then((ads) => {
+			lightCache = { at: Date.now(), ads };
+			return ads;
+		})
+		.catch((e) => {
+			console.error('[adsStore] light list failed:', e instanceof Error ? e.message : e);
+			lightCache.at = Date.now() - TTL_ADS + TTL_REVIEW;
+			return lightCache.ads;
+		})
+		.finally(() => {
+			lightInflight = null;
+		});
+	return lightInflight;
+}
+
 /** האם הפרסומת אמורה להיות מוצגת לגולש עכשיו @param {SubmittedAd} ad @param {number} now */
 function isLiveNow(ad, now) {
 	if (ad.paused) return false;
@@ -454,7 +499,9 @@ function isLiveNow(ad, now) {
  */
 export async function listApprovedLive() {
 	const now = Date.now();
-	return (await listApproved()).filter((a) => isLiveNow(a, now));
+	return withoutReplaced(await listApprovedLight())
+		.sort(byDisplayOrder)
+		.filter((a) => isLiveNow(a, now));
 }
 
 // ============================================================
@@ -534,15 +581,15 @@ export function withAdImageUrls(ad) {
 }
 
 /**
- * הבייטים עצמם, לנתיב שמגיש אותם. נשלף מרשימת המאושרות שב-cache: בלי
- * round-trip ל-Strapi, וגם כשומר סף — תמונות של פרסומת ממתינה/נדחית לא
- * נחשפות דרך ניחוש מזהה.
+ * הבייטים עצמם, לנתיב שמגיש אותם. נשלפת הפרסומת הזו בלבד ולא כל הרשימה
+ * (~11MB לכל תמונה במופע קר); התשובה נשמרת בקאש הקצה. מאושרות בלבד — תמונות
+ * של פרסומת ממתינה/נדחית לא נחשפות דרך ניחוש מזהה.
  * @param {string} id @param {AdImageKind} kind
  * @returns {Promise<{mime:string,bytes:ArrayBuffer}|null>}
  */
 export async function getApprovedAdImage(id, kind) {
-	const ad = (await listByStatus('approved')).find((a) => a.id === id);
-	if (!ad) return null;
+	const ad = await getAd(id);
+	if (ad?.status !== 'approved') return null;
 	return decodeDataImage(pickImage(ad, kind));
 }
 
