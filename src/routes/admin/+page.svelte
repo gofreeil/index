@@ -5,6 +5,7 @@
 	import { parseTags } from '$lib/tags.js';
 	import { groupDuplicates } from '$lib/businessDedupe.js';
 	import AdminWhatsappShare from '$lib/components/AdminWhatsappShare.svelte';
+	import AdminPromoCard from '$lib/components/AdminPromoCard.svelte';
 
 	/** @type {{ data: any, form: any }} */
 	let { data, form } = $props();
@@ -314,6 +315,22 @@
 								{@render deleteBtn('business', b.documentId)}
 							</div>
 						</div>
+					{/each}
+				</div>
+			{/if}
+		{/if}
+
+		<!-- לפרסום — עסקים חדשים: תמונה + הזמנה מוכנה לקבוצות -->
+		{#if tab === 'publish'}
+			{#if !data.promo?.length}
+				<p class="py-16 text-center text-gray-500">
+					אין עסקים שמחכים לפרסום 🎉<br />
+					<span class="text-sm">עסק חדש מופיע כאן מיד אחרי שמאשרים אותו.</span>
+				</p>
+			{:else}
+				<div class="grid gap-3 lg:grid-cols-2">
+					{#each data.promo as p (p.business.documentId)}
+						<AdminPromoCard business={p.business} mark={p.mark} />
 					{/each}
 				</div>
 			{/if}

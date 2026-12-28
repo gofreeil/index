@@ -114,6 +114,21 @@ export async function getConfigValue(key) {
 }
 
 /**
+ * כל הערכים שמפתחם מתחיל בקידומת, בלי המטמון: סימון שנכתב במופע שרת אחר
+ * חייב להיראות מיד. המפתחות חוזרים בלי הקידומת.
+ * @param {string} prefix
+ * @returns {Promise<Record<string, any>>}
+ */
+export async function getConfigByPrefix(prefix) {
+	const cfg = await loadConfig(true);
+	return Object.fromEntries(
+		Object.entries(cfg)
+			.filter(([k]) => k.startsWith(prefix))
+			.map(([k, v]) => [k.slice(prefix.length), v])
+	);
+}
+
+/**
  * כותב ערך יחיד להגדרות (ממזג, לא דורס). נכשל בשקט — למטמוני רקע
  * (מוני מבקרים וכד') שכשל שלהם לא צריך להפיל טעינת דף.
  * @param {string} key

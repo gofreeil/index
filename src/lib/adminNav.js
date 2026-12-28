@@ -49,6 +49,15 @@ export function adminNav(isAdmin, superAdmin = false) {
 			notify: true
 		},
 		{
+			href: '/admin?tab=publish',
+			path: '/admin',
+			tab: 'publish',
+			icon: '📣',
+			label: 'לפרסום',
+			title: 'עסקים חדשים לפרסום',
+			desc: 'תמונה והזמנה מוכנה לקבוצות, לכל עסק חדש'
+		},
+		{
 			href: '/admin/claims',
 			path: '/admin/claims',
 			icon: '🪪',

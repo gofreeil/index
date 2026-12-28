@@ -14,6 +14,12 @@ import {
 import { invalidatePendingCounts } from '$lib/server/pendingCounts.js';
 import { autoMergePendingDuplicates } from '$lib/server/businessMerge.js';
 import { notifyOwnerApproved } from '$lib/server/approvalSms.js';
+import { getConfigByPrefix, setConfigValueStrict } from '$lib/server/configStore.js';
+
+// לשונית "לפרסום": עסקים שנוספו מאז שאבי אוחנה מונה לאדמין.
+const PROMO_SINCE = '2026-12-14';
+// מפתח נפרד לכל עסק, כדי ששני סימונים סמוכים לא ידרסו זה את זה
+const PROMO_KEY = 'promo:';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -22,11 +28,12 @@ export async function load({ locals }) {
 
 	// מוני ההמתנה (הבועות בסרגל הניווט ובהאדר) מגיעים מ-+layout.server —
 	// כאן נשלפות רק הרשימות עצמן.
-	let [businesses, allBusinesses, reviews, reports] = await Promise.all([
+	let [businesses, allBusinesses, reviews, reports, promoMarks] = await Promise.all([
 		listPendingBusinesses().catch(() => []),
 		listAllBusinesses().catch(() => []),
 		listPendingReviews().catch(() => []),
-		listOpenReports().catch(() => [])
+		listOpenReports().catch(() => []),
+		getConfigByPrefix(PROMO_KEY)
 	]);
 	// אותו עסק שהוגש כמה פעמים מתאחד כאן לבד — הגרסה החדשה ביותר, ומה שחסר
 	// בה נלקח מהקודמות (ראו $lib/businessDedupe.js). אף אחד לא צריך ללחוץ.
@@ -45,6 +52,15 @@ export async function load({ locals }) {
 		autoMerged,
 		businesses,
 		allBusinesses,
+		// רק מאושרים: עד האישור הקישור שבהזמנה מוביל ל-404
+		promo: allBusinesses
+			.filter(
+				(b) =>
+					b.status === 'approved' &&
+					b.createdAt >= PROMO_SINCE &&
+					!promoMarks[b.documentId]?.removed
+			)
+			.map((b) => ({ business: b, mark: promoMarks[b.documentId] ?? null })),
 		reviews,
 		reports
 	};
@@ -88,6 +104,25 @@ export const actions = {
 		invalidatePendingCounts();
 		const notice = await notifyOwnerApproved(before);
 		return { ok: true, kind, documentId, status, notice };
+	},
+
+	// "לפרסום": סימון שההזמנה הועתקה, או הסרה מהרשימה. העסק עצמו לא משתנה.
+	promo: async ({ request, locals }) => {
+		if (!isPrivileged(locals.user)) return fail(403, { error: 'אין הרשאה' });
+		const fd = await request.formData();
+		const documentId = String(fd.get('documentId') || '');
+		if (!/^[a-z0-9]{10,40}$/i.test(documentId)) return fail(400, { error: 'בקשה לא תקינה' });
+		try {
+			await setConfigValueStrict(PROMO_KEY + documentId, {
+				at: new Date().toISOString(),
+				by: locals.user?.name || '',
+				removed: fd.get('op') === 'remove'
+			});
+		} catch (e) {
+			console.error('[promo] save failed:', documentId, e instanceof Error ? e.message : e);
+			return fail(502, { error: 'הסימון לא נשמר. נסו שוב בעוד רגע.' });
+		}
+		return { ok: true };
 	},
 
 	// מחיקה לצמיתות — סופר-אדמין בלבד. אדמין רגיל "מסיר" דרך הקפאה/דחייה.
