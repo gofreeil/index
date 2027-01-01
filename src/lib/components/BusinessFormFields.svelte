@@ -5,6 +5,7 @@
 	//
 	// canModerate מוסיף את שדות הניהול (סטטוס). הוא רק מסתיר
 	// אותם — האכיפה עצמה בשרת (ראו $lib/server/businessEdit.js).
+	import { videoEmbed, TV_MY_VIDEOS } from '$lib/videoEmbed.js';
 	import { mediaUrl } from '$lib/businessShape.js';
 	import { CATEGORIES, parseExtraCategories } from '$lib/categories.js';
 	import { serverField } from '$lib/serverField.svelte.js';
@@ -329,7 +330,14 @@
 		</div>
 		<div class="sm:col-span-2">
 			<label class={LABEL} for="f-email">אימייל בעל העסק</label>
-			<input id="f-email" name="email" type="email" dir="ltr" bind:value={f.email.value} class={INPUT} />
+			<input
+				id="f-email"
+				name="email"
+				type="email"
+				dir="ltr"
+				bind:value={f.email.value}
+				class={INPUT}
+			/>
 			<p class="mt-1 text-xs text-gray-500">
 				לא מוצג באתר. משמש לזיהוי בעל הכרטיסייה כשהוא נרשם למערכת.
 			</p>
@@ -352,7 +360,12 @@
 		</div>
 		<div>
 			<label class={LABEL} for="f-neighborhood">שכונה</label>
-			<input id="f-neighborhood" name="neighborhood" bind:value={f.neighborhood.value} class={INPUT} />
+			<input
+				id="f-neighborhood"
+				name="neighborhood"
+				bind:value={f.neighborhood.value}
+				class={INPUT}
+			/>
 		</div>
 		<div class="sm:col-span-2">
 			<label class={LABEL} for="f-sales">אזור מכירה / שירות</label>
@@ -553,16 +566,29 @@
 		<!-- סרטון התדמית הוא נגן מוטמע בכרטיסייה, ולכן שדה משלו ולא שורה
 		     ברשימת הקישורים — שם יושב ערוץ היוטיוב -->
 		<div class="sm:col-span-2">
-			<label class={LABEL} for="f-video">סרטון תדמית (קישור ליוטיוב)</label>
+			<label class={LABEL} for="f-video">סרטון תדמית (קישור מחירות TV או מיוטיוב)</label>
 			<input
 				id="f-video"
 				name="video"
 				dir="ltr"
-				placeholder="https://youtube.com/watch?v=…"
+				placeholder="https://tv.gofreeil.com/video/…"
+				maxlength="255"
 				bind:value={f.video.value}
 				class={INPUT}
 			/>
-			<p class="mt-1 text-xs text-gray-500">מוטמע כנגן בכרטיסייה. ערוץ היוטיוב הוא שדה נפרד.</p>
+			{#if f.video.value.trim() && !videoEmbed(f.video.value)}
+				<p class="mt-1 text-xs text-amber-300">
+					לא זיהינו סרטון בקישור הזה, ולכן הוא לא יוצג בכרטיסייה. הדביקו קישור לסרטון אחד (לא לערוץ)
+					מחירות TV או מיוטיוב.
+				</p>
+			{/if}
+			<p class="mt-1 text-xs text-gray-500">
+				מוטמע כנגן בכרטיסייה. אין סרטון?
+				<a href={TV_MY_VIDEOS} target="_blank" rel="noopener" class="text-blue-300 underline"
+					>העלו בחינם לחירות TV</a
+				>
+				והדביקו כאן את הקישור. סרטון משם אפשר גם לשדר בכל ערוצי הרשת.
+			</p>
 			{#if err('video')}<p class="mt-1 text-xs text-red-400">{err('video')}</p>{/if}
 		</div>
 		<!-- תעודות — מגירה נפרדת מהתמונות; בכרטיסייה הן מוצגות במגירה משלהן -->
@@ -624,7 +650,14 @@
 		{#each LINK_FIELDS as [k, lbl, ph] (k)}
 			<div>
 				<label class={LABEL} for="f-{k}">{lbl}</label>
-				<input id="f-{k}" name={k} dir="ltr" placeholder={ph} bind:value={linkFields[k].value} class={INPUT} />
+				<input
+					id="f-{k}"
+					name={k}
+					dir="ltr"
+					placeholder={ph}
+					bind:value={linkFields[k].value}
+					class={INPUT}
+				/>
 				{#if err(k)}<p class="mt-1 text-xs text-red-400">{err(k)}</p>{/if}
 			</div>
 		{/each}

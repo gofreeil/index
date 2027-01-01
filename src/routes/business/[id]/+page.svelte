@@ -1,4 +1,5 @@
 <script>
+	import { videoEmbed, TV_MY_VIDEOS } from '$lib/videoEmbed.js';
 	import { onMount } from 'svelte';
 	import { fade, slide } from 'svelte/transition';
 	import { enhance } from '$app/forms';
@@ -36,7 +37,9 @@
 	// ?claim=1 — הגעה מה-SMS שהאדמין שלח ("זיהינו שהכרטיסייה שלך"): הטופס
 	// פתוח מיד, בלי לחיצה נוספת. הקישור להתחברות מחזיר לכאן עם אותו פרמטר.
 	const claimViaLink = page.url.searchParams.get('claim') === '1';
-	const claimReturnTo = $derived(`/auth/login?returnTo=${encodeURIComponent(page.url.pathname + '?claim=1#claim')}`);
+	const claimReturnTo = $derived(
+		`/auth/login?returnTo=${encodeURIComponent(page.url.pathname + '?claim=1#claim')}`
+	);
 	let claimOpen = $state(claimViaLink);
 	// אורח שלחץ "התחברות/הרשמה" בטופס הביקורת חוזר עם ?intent=review — הטופס נפתח מעצמו
 	// (ומסך הפתיחה אחרי ההרשמה מציג "כעת תועבר לבקשתך — כתיבת ביקורת", ראו $lib/authIntent)
@@ -58,28 +61,11 @@
 		'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNsYXNzPSJoLTYgdy02IiBmaWxsPSJub25lIiBzdHJva2U9IiM5Q0EzQUYiIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjIiIGQ9Ik0xOSAyMVY1YTIgMiAwIDAwLTItMkg3YTIgMiAwIDAwLTIgMnYxNm0xNCAwaDJtLTIgMGgtNW0tOSAweDNtMiAwaDVNOSA3aDFtLTEgNGgxbTQtNGgxbS0xIDRoMW0tNSAxMHYtNWExIDEgMCAwMTEtMWgyYTEgMSAwIDAxMSAxdjVtLTQgMGg0IiAvPjwvc3ZnPg==';
 
 	/* ═══════════ סרטון תדמית ═══════════
-	   הקישור נשמר כמו שבעל העסק הדביק אותו, ולכן צריך לזהות את כל הצורות
-	   שיוטיוב מפיץ בהן היום — watch, youtu.be, shorts, live, embed — כולל
-	   הזנבות (?si=, &list=, &t=). בלי fallback קבוע: עסק בלי סרטון לא מציג וידאו. */
-	const YT_PATTERNS = [
-		/youtube\.com\/watch\?[^\s]*v=([\w-]{6,})/i,
-		/youtu\.be\/([\w-]{6,})/i,
-		/youtube\.com\/(?:embed|shorts|live|v)\/([\w-]{6,})/i
-	];
-	/** @param {string} url */
-	function youtubeEmbed(url) {
-		const v = String(url || '').trim();
-		if (!v) return '';
-		for (const p of YT_PATTERNS) {
-			const m = v.match(p);
-			if (m) return `https://www.youtube.com/embed/${m[1]}`;
-		}
-		return '';
-	}
-	// הסרטון הוא שדה משלו (video); הנפילה ל-youtube היא בשביל כרטיסיות ותיקות
-	// שבהן הסרטון הוקלד בשדה היוטיוב, לפני שהופרד מערוץ היוטיוב.
-	// כתובת ערוץ לא מייצרת embed בכל מקרה — YT_PATTERNS דורש מזהה סרטון.
-	const ytEmbed = $derived(youtubeEmbed(business.video || business.youtube));
+	   הקישור נשמר כמו שבעל העסק הדביק אותו; הזיהוי (חירות TV / יוטיוב) ב-videoEmbed.js.
+	   בלי fallback קבוע: עסק בלי סרטון לא מציג וידאו.
+	   הנפילה ל-youtube היא בשביל כרטיסיות ותיקות שבהן הסרטון הוקלד בשדה
+	   היוטיוב; כתובת ערוץ לא מייצרת embed בכל מקרה. */
+	const video = $derived(videoEmbed(business.video) ?? videoEmbed(business.youtube));
 
 	// מיקום וזום שנקבעו בעורך הכרטיסייה. ברירת מחדל = הפעולה כבויה,
 	// והתמונה נשארת בדיוק כפי שה-class מציג אותה היום (ראו mediaFit.js).
@@ -514,7 +500,10 @@
 			{#if form?.claimedNow}
 				<p class="text-base text-emerald-400">
 					✓ {t.claimDoneNow}
-					<a href="/business/{business.documentId}/edit" class="font-medium text-blue-400 hover:text-blue-300">{t.editCard}</a>
+					<a
+						href="/business/{business.documentId}/edit"
+						class="font-medium text-blue-400 hover:text-blue-300">{t.editCard}</a
+					>
 				</p>
 			{:else if claimSent && !claim.instant}
 				<p class="text-base text-emerald-400">
@@ -523,7 +512,8 @@
 			{:else if !claim.loggedIn}
 				<p class="text-base text-gray-400">
 					{t.claimLogin}
-					<a href={claimReturnTo} class="font-medium text-blue-400 hover:text-blue-300">{t.login}</a>
+					<a href={claimReturnTo} class="font-medium text-blue-400 hover:text-blue-300">{t.login}</a
+					>
 				</p>
 			{:else if claim.status === 'rejected'}
 				<p class="text-base text-gray-400">{t.claimRejected}</p>
@@ -754,7 +744,9 @@
 			     הראתה את נקודת הכתובת בלבד — תפקיד שהמפה של דף הבית ממלאת —
 			     ואל תוך iframe של גוגל אי אפשר לצייר את האזורים מבחוץ. -->
 			{#if hasAreaMap}
-				<div class="w-full flex-shrink-0 overflow-hidden rounded-xl border border-white/10 sm:w-1/2">
+				<div
+					class="w-full flex-shrink-0 overflow-hidden rounded-xl border border-white/10 sm:w-1/2"
+				>
 					<ServiceAreaMap {business} height="h-72 sm:h-[26rem]" />
 				</div>
 			{/if}
@@ -764,12 +756,12 @@
 	<!-- ── סרטון תדמית ───────────────────────────────────────
 	     אין סרטון = אין מדור בכלל. גם לבעל הכרטיסייה ולאדמין: הבטחה
 	     ש"כשיהיה סרטון הוא יופיע כאן" היא טקסט ריק בדף של מבקר. -->
-	{#if ytEmbed}
+	{#if video}
 		<section class="mt-6 border-t border-white/[0.08] pt-5">
 			<h2 class={H2}>{t.businessVideo}</h2>
 			<div class="mt-2.5 aspect-video overflow-hidden rounded-xl bg-white/5">
 				<iframe
-					src={ytEmbed}
+					src={video.src}
 					title={business.name}
 					class="h-full w-full border-0"
 					loading="lazy"
@@ -777,6 +769,21 @@
 					allowfullscreen
 				></iframe>
 			</div>
+			{#if data.canEdit}
+				<!-- רק לבעל הכרטיסייה: הסרטון יכול לצאת גם לכל ערוצי הרשת -->
+				<p class="mt-2 text-xs text-gray-400">
+					📡 {video.source === 'tv'
+						? 'הסרטון יכול להיות משודר בכל ערוצי חירות TV. ב"התוכן שלי" לחצו "הוסף לשידורים החיים" ליד הסרטון, והצוות יאשר.'
+						: 'כדי שהסרטון ישודר בכל ערוצי חירות TV, העלו אותו לשם (חינם) והחליפו כאן את הקישור.'}
+					<a
+						href={TV_MY_VIDEOS}
+						target="_blank"
+						rel="noopener"
+						class="font-bold text-blue-300 underline"
+						>{video.source === 'tv' ? 'לבקשת שידור' : 'להעלאה לחירות TV'}</a
+					>
+				</p>
+			{/if}
 		</section>
 	{/if}
 
@@ -844,7 +851,12 @@
 			</summary>
 			<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
 				{#each business.certificates as cert, i (cert)}
-					<a href={cert} target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-white/5">
+					<a
+						href={cert}
+						target="_blank"
+						rel="noopener"
+						class="block overflow-hidden rounded-lg bg-white/5"
+					>
 						<img
 							src={cert}
 							alt="תעודה {i + 1} של {business.name}"
