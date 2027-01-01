@@ -6,6 +6,7 @@
 	// canModerate מוסיף את שדות הניהול (סטטוס). הוא רק מסתיר
 	// אותם — האכיפה עצמה בשרת (ראו $lib/server/businessEdit.js).
 	import { videoEmbed, TV_MY_VIDEOS } from '$lib/videoEmbed.js';
+	import { uploadVideo, videoFileProblem } from '$lib/tvUploadClient.js';
 	import { mediaUrl } from '$lib/businessShape.js';
 	import { CATEGORIES, parseExtraCategories } from '$lib/categories.js';
 	import { serverField } from '$lib/serverField.svelte.js';
@@ -47,6 +48,61 @@
 		tagQueries = [],
 		tagPool = []
 	} = $props();
+
+	// ── העלאת סרטון מהמכשיר ישר לחירות TV (tvUploadClient.js) ──
+	// הקובץ עולה בחלקים מהדפדפן ל-TV; בסיום הקישור נכנס לשדה הסרטון.
+	let vidBusy = $state(false);
+	let vidAir = $state(true);
+	let vidMsg = $state('');
+	let vidErr = $state(false);
+	let vidDrag = $state(false);
+	/** @type {File|null} הקובץ שנכשל, ל"נסו שוב" בלי לבחור מחדש */
+	let vidFile = $state.raw(null);
+	/** @type {{ticket: string, endpoint: string}|null} אותו כרטיס בניסיון חוזר = ממשיכים מאיפה שנעצר */
+	let vidTicket = null;
+
+	/** @param {File|null|undefined} file */
+	async function pickVideo(file) {
+		if (!file || vidBusy) return;
+		vidErr = false;
+		const problem = videoFileProblem(file);
+		if (problem) {
+			vidErr = true;
+			vidMsg = problem;
+			return;
+		}
+		vidBusy = true;
+		try {
+			if (file !== vidFile) vidTicket = null;
+			vidFile = file;
+			if (!vidTicket) {
+				vidMsg = 'מתחבר לחירות TV…';
+				const res = await fetch('/api/tv-upload', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ businessId: biz.documentId, air: vidAir })
+				});
+				const out = await res.json().catch(() => null);
+				if (!res.ok || !out?.ticket)
+					throw new Error(out?.error || 'לא הצלחנו להתחבר לחירות TV. נסו שוב בעוד רגע.');
+				vidTicket = out;
+			}
+			const done = await uploadVideo(file, /** @type {any} */ (vidTicket), (t) => (vidMsg = t));
+			f.video.value = done.url;
+			vidMsg = `הסרטון התקבל ✓ לחצו על כפתור השמירה כדי שיופיע בכרטיסייה. העיבוד בחירות TV לוקח כמה דקות${vidAir ? ', ואז נשלחת לצוות בקשת שידור' : ''}.`;
+			vidFile = null;
+			vidTicket = null;
+		} catch (e) {
+			vidErr = true;
+			vidMsg =
+				e instanceof Error && !(e instanceof TypeError)
+					? e.message
+					: 'החיבור נפל. בדקו את האינטרנט ונסו שוב.';
+			if (vidMsg.includes('פג הזמן')) vidTicket = null;
+		} finally {
+			vidBusy = false;
+		}
+	}
 
 	// הרשימה מהשרת כוללת את דריסות הסופר-אדמין (שמות וקטגוריות שנוספו);
 	// בלי פרופ נופלים לרשימה הסטטית. קטגוריה ישנה שאינה ברשימה עדיין
@@ -589,6 +645,61 @@
 				>
 				והדביקו כאן את הקישור. סרטון משם אפשר גם לשדר בכל ערוצי הרשת.
 			</p>
+			{#if biz.documentId}
+				<div
+					role="group"
+					aria-label="העלאת סרטון מהמכשיר"
+					class="mt-2 rounded-lg border border-dashed p-2 {vidDrag
+						? 'border-blue-400 bg-blue-500/10'
+						: 'border-gray-700'}"
+					ondragover={(e) => {
+						e.preventDefault();
+						vidDrag = true;
+					}}
+					ondragleave={() => (vidDrag = false)}
+					ondrop={(e) => {
+						e.preventDefault();
+						vidDrag = false;
+						pickVideo(e.dataTransfer?.files?.[0]);
+					}}
+				>
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+						<label
+							class="cursor-pointer rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-blue-700 {vidBusy
+								? 'pointer-events-none opacity-50'
+								: ''}"
+						>
+							📤 העלאת סרטון מהמכשיר
+							<input
+								type="file"
+								accept="video/*"
+								class="hidden"
+								disabled={vidBusy}
+								onchange={(e) => {
+									pickVideo(e.currentTarget.files?.[0]);
+									e.currentTarget.value = '';
+								}}
+							/>
+						</label>
+						<label class="flex items-center gap-1.5 text-xs text-gray-300">
+							<input type="checkbox" bind:checked={vidAir} disabled={vidBusy} />
+							לבקש גם שידור בכל ערוצי חירות TV
+						</label>
+					</div>
+					{#if vidMsg}
+						<p role="status" class="mt-1.5 text-xs {vidErr ? 'text-amber-300' : 'text-green-300'}">
+							{vidMsg}
+							{#if vidErr && vidFile}
+								<button
+									type="button"
+									class="font-bold text-blue-300 underline"
+									onclick={() => pickVideo(vidFile)}>נסו שוב</button
+								>
+							{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
 			{#if err('video')}<p class="mt-1 text-xs text-red-400">{err('video')}</p>{/if}
 		</div>
 		<!-- תעודות — מגירה נפרדת מהתמונות; בכרטיסייה הן מוצגות במגירה משלהן -->
