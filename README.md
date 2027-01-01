@@ -36,3 +36,10 @@ npm run build
 You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+
+## /manage — ניהול העסק: מה נוסף ב-2027-01-01 ומה לא נבדק
+
+- שורה חכמה (`src/lib/manage/smart.js`, בדיקה: `node src/lib/manage/smart.test.mjs`): משפט חופשי הופך ללקוח / משימה / תנועה. כללים קבועים, לא מודל שפה.
+- הכתבה בקול (🎤), ייבוא מאנשי הקשר של הטלפון (📱, אנדרואיד כרום בלבד), "✓ שולם / ✓ בוצע / ⏰ שבוע", תזכורת תשלום בוואטסאפ, הצעת מחיר כמסמך להדפסה / PDF / שיתוף.
+- נבדק: טלפון מדומה 390px ומחשב, עם נתוני דמה, מול שרת מקומי.
+- לא נבדק: טלפון אמיתי (אייפון / אנדרואיד), הכתבה בקול בפועל, בורר אנשי הקשר האמיתי, חלון ההדפסה של הטלפון, ופרודקשן עם חשבון מחובר.
