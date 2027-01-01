@@ -391,6 +391,15 @@
 		filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
 	}
 
+	/* בנייד הפינים הסתירו זה את זה ואת שמות היישובים. מוקטן רק הציור, סביב
+	   החוד, ולכן הוא נשאר על הקואורדינטה ושטח הלחיצה לא קטן. */
+	@media (max-width: 767px) {
+		:global(.biz-pin svg) {
+			transform: scale(0.65);
+			transform-origin: 50% 100%;
+		}
+	}
+
 	/* Leaflet קובע font-family משלו על המכל, ולכן כל טקסט במפה — תוויות,
 	   תיאורים ופופאפים — נפל לגופן ברירת המחדל במקום ל-Heebo של האתר */
 	:global(.leaflet-container) {
