@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import { untrack } from 'svelte';
+	import { parseSmart, addDays } from '$lib/manage/smart.js';
 	import {
 		MODULES,
 		COLLECTIONS,
@@ -437,6 +438,131 @@
 			}))
 		);
 
+	// ── שורה חכמה: משפט חופשי (מוקלד או מוכתב) → רשומה ──
+	let smart = $state('');
+	let listening = $state(false);
+	let canDictate = $state(false);
+	let canContacts = $state(false);
+	/** @type {any} הצעת מחיר שפתוחה כמסמך להדפסה */
+	let doc = $state(null);
+
+	$effect(() => {
+		const w = /** @type {any} */ (window);
+		canDictate = Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+		canContacts = Boolean(w.navigator.contacts?.select);
+	});
+	// "נשמר" לא צריך להישאר על המסך; שגיאה נשארת עד שסוגרים
+	$effect(() => {
+		const n = notice;
+		if (n?.kind !== 'ok') return;
+		const t = setTimeout(() => notice === n && (notice = null), 3500);
+		return () => clearTimeout(t);
+	});
+	// הטופס נפתח בראש הדף; מי שלחץ על רשומה בתחתית הרשימה חייב לראות אותו
+	$effect(() => {
+		if (draft) document.getElementById('crm-form')?.scrollIntoView({ behavior: 'smooth' });
+	});
+
+	const smartHit = $derived.by(() => {
+		const hit = parseSmart(
+			smart,
+			today,
+			[...crm.clients, ...crm.suppliers].map((r) => r.name)
+		);
+		const rec = hit && cleanRecord(hit.collection, { id: 'new', ...hit.preset });
+		return hit && rec ? { ...hit, rec, mod: moduleById(hit.collection) } : null;
+	});
+
+	/** @param {SubmitEvent} e */
+	function smartAdd(e) {
+		e.preventDefault();
+		if (!smartHit) return;
+		const { collection, rec, mod: m } = smartHit;
+		save(collection, { ...rec, id: newId(), createdAt: Date.now() });
+		notice = { kind: 'ok', text: `נוסף ל${m?.label}: ${rec[m?.title ?? 'name']}` };
+		smart = '';
+	}
+
+	function smartEdit() {
+		if (!smartHit) return;
+		edit(smartHit.collection, undefined, smartHit.preset);
+		smart = '';
+	}
+
+	function dictate() {
+		const w = /** @type {any} */ (window);
+		const rec = new (w.SpeechRecognition || w.webkitSpeechRecognition)();
+		rec.lang = 'he-IL';
+		rec.interimResults = true;
+		rec.onresult = (/** @type {any} */ e) =>
+			(smart = Array.from(e.results, (/** @type {any} */ r) => r[0].transcript).join(''));
+		rec.onerror = (/** @type {any} */ e) =>
+			(notice = {
+				kind: 'error',
+				text:
+					e.error === 'not-allowed' || e.error === 'service-not-allowed'
+						? 'המיקרופון חסום. אשרו לאתר גישה למיקרופון בהגדרות הדפדפן, או הקלידו.'
+						: 'לא שמענו כלום. לחצו שוב על 🎤 ודברו, או הקלידו.'
+			});
+		rec.onend = () => (listening = false);
+		listening = true;
+		rec.start();
+	}
+
+	async function pickContacts() {
+		const c = tab;
+		try {
+			const picked = await /** @type {any} */ (navigator).contacts.select(['name', 'tel'], {
+				multiple: true
+			});
+			if (picked.length)
+				importRecords(
+					c,
+					picked.map((/** @type {any} */ p) => ({
+						name: p.name?.[0] || p.tel?.[0] || '',
+						phone: p.tel?.[0] || ''
+					}))
+				);
+		} catch {
+			notice = {
+				kind: 'error',
+				text: 'הטלפון לא פתח את אנשי הקשר. נסו שוב, או השתמשו ב"ייבוא" מקובץ.'
+			};
+		}
+	}
+
+	// ── פעולה בלחיצה אחת על מה שדורש טיפול ──
+	/** @param {string} c @param {any} r */
+	const quick = (c, r) =>
+		c === 'tasks'
+			? { label: '✓ בוצע', run: () => save(c, { ...r, done: 'בוצעה' }) }
+			: c === 'money'
+				? { label: '✓ שולם', run: () => save(c, { ...r, status: 'שולם' }) }
+				: c === 'clients'
+					? { label: '⏰ שבוע', run: () => save(c, { ...r, followUp: addDays(today, 7) }) }
+					: null;
+
+	/** תזכורת תשלום בוואטסאפ, כשהלקוח שמור עם נייד @param {any} r */
+	const payReminder = (r) => {
+		const c = crm.clients.find((x) => x.name === r.party);
+		return c
+			? waLink(
+					c.phone,
+					`היי ${c.name}, תזכורת ידידותית: נשאר לתשלום ${money(r.amount)} עבור ${r.title}. תודה!`
+				)
+			: '';
+	};
+
+	/** @param {any} r */
+	async function shareQuote(r) {
+		if (!navigator.share) return copyQuote(r);
+		try {
+			await navigator.share({ text: quoteText(r) });
+		} catch {
+			/* המשתמש סגר את חלון השיתוף */
+		}
+	}
+
 	const INPUT =
 		'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-gray-100 focus:border-blue-500 focus:outline-none';
 	const BTN = 'rounded-lg px-3 py-1.5 text-sm font-bold transition disabled:opacity-40';
@@ -452,7 +578,63 @@
 	/>
 </svelte:head>
 
-<svelte:window onbeforeunload={(e) => unsaved.length && e.preventDefault()} />
+<svelte:window
+	onbeforeunload={(e) => unsaved.length && e.preventDefault()}
+	onkeydown={(e) => e.key === 'Escape' && (doc = null)}
+/>
+
+{#if doc}
+	<div
+		id="quote-print"
+		class="fixed inset-0 z-[2147483000] overflow-auto bg-white p-4 text-black"
+		dir="rtl"
+	>
+		<div class="mx-auto max-w-2xl">
+			<div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+				<button type="button" class={PRIMARY} onclick={() => window.print()}
+					>🖨 הדפסה / שמירה כ-PDF</button
+				>
+				<button type="button" class={PRIMARY} onclick={() => shareQuote(doc)}>📤 שיתוף</button>
+				{#if notice}<span class="text-sm">{notice.text}</span>{/if}
+				<button
+					type="button"
+					class="{BTN} mr-auto border border-gray-400"
+					onclick={() => (doc = null)}>✕ סגירה</button
+				>
+			</div>
+			<div class="flex items-baseline justify-between border-b-2 border-black pb-2">
+				<h2 class="text-2xl font-black">הצעת מחיר</h2>
+				<span class="text-sm">{doc.date.split('-').reverse().join('.')}</span>
+			</div>
+			<p class="mt-2 text-sm">
+				{#if data.user?.name}מאת: <b>{data.user.name}</b> ·
+				{/if}לכבוד: <b>{doc.client}</b>
+				{doc.phone}
+			</p>
+			<table class="mt-3 w-full border-collapse text-sm">
+				<thead>
+					<tr class="border-b border-gray-400 text-right">
+						<th class="py-1">תיאור</th><th class="w-14">כמות</th><th class="w-20">מחיר</th><th
+							class="w-24">סה"כ</th
+						>
+					</tr>
+				</thead>
+				<tbody>
+					{#each doc.lines as l, i (i)}
+						<tr class="border-b border-gray-200">
+							<td class="py-1">{l.desc}</td><td>{Number(l.qty) || 1}</td><td>{money(l.price)}</td
+							><td>{money((Number(l.qty) || 1) * (Number(l.price) || 0))}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+			<p class="mt-2 text-left text-lg font-black">סה"כ {money(quoteTotal(doc))}</p>
+			<p class="mt-2 text-sm">ההצעה בתוקף {doc.validDays || 14} ימים.</p>
+			{#if doc.notes}<p class="mt-2 text-sm whitespace-pre-line">{doc.notes}</p>{/if}
+			<p class="mt-6 text-xs text-gray-500">מסמך זה הוא הצעת מחיר ואינו חשבונית מס.</p>
+		</div>
+	</div>
+{/if}
 
 <main class="mx-auto max-w-4xl px-3 py-3" dir="rtl">
 	<div class="mb-3 flex flex-wrap items-baseline gap-x-3">
@@ -492,6 +674,38 @@
 			{/each}
 		</nav>
 
+		<form class="mb-2" onsubmit={smartAdd}>
+			<div class="flex gap-1.5">
+				<input
+					class={INPUT}
+					maxlength="200"
+					enterkeyhint="done"
+					aria-label="הוספה מהירה במשפט חופשי"
+					placeholder="⚡ למשל: שילמתי 350 דלק"
+					bind:value={smart}
+				/>
+				{#if canDictate}
+					<button
+						type="button"
+						class="{GHOST} shrink-0"
+						disabled={listening}
+						aria-label="הכתבה בקול"
+						onclick={dictate}>{listening ? '🔴' : '🎤'}</button
+					>
+				{/if}
+				<button type="submit" class="{PRIMARY} shrink-0" disabled={!smartHit}>הוספה</button>
+			</div>
+			{#if listening}<p class="mt-1 text-xs text-rose-300">מקשיב… דברו עכשיו</p>{/if}
+			{#if smartHit}
+				<button type="button" class="mt-1 text-right text-xs text-blue-300" onclick={smartEdit}>
+					{smartHit.mod?.icon}
+					{smartHit.mod?.one}: <b>{smartHit.rec[smartHit.mod?.title ?? 'name']}</b>
+					{badge(smartHit.collection, smartHit.rec)}
+					{summary(smartHit.collection, smartHit.rec)} · ✏️ עריכה
+				</button>
+			{/if}
+		</form>
+
 		{#if notice}
 			<div
 				role="status"
@@ -513,7 +727,8 @@
 			<form
 				novalidate
 				onsubmit={submit}
-				class="mb-3 rounded-2xl border border-blue-500/40 bg-gray-900/60 p-3"
+				id="crm-form"
+				class="mb-3 scroll-mt-24 rounded-2xl border border-blue-500/40 bg-gray-900/60 p-3"
 			>
 				<h2 class="mb-2 font-bold">{draftMod.icon} {draftMod.one}</h2>
 				<div class="grid gap-2 sm:grid-cols-3">
@@ -675,7 +890,7 @@
 			{/if}
 
 			{#if !isEmpty}
-				<div class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+				<div class="mb-3 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
 					{#each [['הכנסות החודש', money(sumMonth(month, 'הכנסה'))], ['הוצאות החודש', money(sumMonth(month, 'הוצאה'))], ['רווח החודש', money(sumMonth(month, 'הכנסה') - sumMonth(month, 'הוצאה'))], ['חייבים לכם', money(owed('הכנסה'))], ['אתם חייבים', money(owed('הוצאה'))]] as [label, value] (label)}
 						<div class="rounded-xl border border-gray-800 bg-gray-900/50 p-2 text-center">
 							<div class="text-xs text-gray-400">{label}</div>
@@ -688,15 +903,30 @@
 				{#if urgent.length}
 					<ul class="mb-3 divide-y divide-gray-800 rounded-xl border border-amber-500/30">
 						{#each urgent as { c, r } (c + r.id)}
-							<li>
+							{@const act = quick(c, r)}
+							<li class="flex items-center gap-1 pl-1.5">
 								<button
 									type="button"
-									class="flex w-full justify-between gap-2 px-3 py-2 text-right text-sm hover:bg-gray-900"
+									class="min-w-0 flex-1 px-3 py-1.5 text-right text-sm hover:bg-gray-900"
 									onclick={() => edit(c, r)}
 								>
-									<span class="truncate">{moduleById(c)?.icon} <b>{r.name || r.title}</b></span>
-									<span class="truncate text-gray-400">{summary(c, r)}</span>
+									<div class="truncate">{moduleById(c)?.icon} <b>{r.name || r.title}</b></div>
+									<div class="truncate text-xs text-gray-400">{summary(c, r)}</div>
 								</button>
+								{#if c === 'money' && r.kind === 'הכנסה' && payReminder(r)}
+									<a
+										class="{GHOST} shrink-0"
+										href={payReminder(r)}
+										target="_blank"
+										rel="noopener"
+										aria-label="תזכורת תשלום בוואטסאפ">💬</a
+									>
+								{/if}
+								{#if act}
+									<button type="button" class="{GHOST} shrink-0" onclick={act.run}
+										>{act.label}</button
+									>
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -787,6 +1017,9 @@
 						<input type="file" accept=".csv,text/csv" class="hidden" onchange={importCsv} />
 					</label>
 				{/if}
+				{#if canContacts && (mod.id === 'clients' || mod.id === 'suppliers')}
+					<button type="button" class={GHOST} onclick={pickContacts}>📱 מאנשי הקשר</button>
+				{/if}
 			</div>
 			{#if mod.id === 'clients' && sentToImport.length}
 				<button type="button" class="{GHOST} mb-2" onclick={importSent}
@@ -856,8 +1089,11 @@
 									<button
 										type="button"
 										class={GHOST}
-										onclick={() => copyQuote(r)}
-										title="העתקת ההצעה כטקסט">📋</button
+										onclick={() => {
+											notice = null;
+											doc = r;
+										}}
+										title="מסמך להדפסה, PDF ושיתוף">📄</button
 									>
 									{#if r.status === 'אושרה'}
 										<button
@@ -867,6 +1103,19 @@
 											title="רישום ההצעה כהכנסה">💰</button
 										>
 									{/if}
+								{:else if mod.id === 'money' && r.status === 'טרם שולם'}
+									{#if r.kind === 'הכנסה' && payReminder(r)}
+										<a
+											class={GHOST}
+											href={payReminder(r)}
+											target="_blank"
+											rel="noopener"
+											aria-label="תזכורת תשלום בוואטסאפ">💬</a
+										>
+									{/if}
+									<button type="button" class={GHOST} onclick={() => quick('money', r)?.run()}
+										>✓ שולם</button
+									>
 								{:else if r.phone}
 									<a class={GHOST} href="tel:{r.phone}" aria-label="חיוג">📞</a>
 									{#if waLink(r.phone)}
@@ -895,3 +1144,25 @@
 		{/if}
 	{/if}
 </main>
+
+<style>
+	/* הדפסת הצעת מחיר: רק המסמך, בלי שאר הדף */
+	@media print {
+		:global(body:has(#quote-print)) {
+			height: 100vh;
+			overflow: hidden;
+			background: #fff;
+		}
+		:global(body:has(#quote-print) *) {
+			visibility: hidden;
+		}
+		:global(#quote-print),
+		:global(#quote-print *) {
+			visibility: visible !important;
+		}
+		:global(#quote-print) {
+			position: absolute;
+			overflow: visible;
+		}
+	}
+</style>
